@@ -160,21 +160,50 @@ def _extract_structures_from_schedule_a(rec: dict) -> list[StructureEntity]:
     return entities
 
 
-def _extract_structures_from_schedule_b(rec: dict) -> list[StructureEntity]:
+def _infer_schedule_b_page_type(page_num: int | None, table_idx: int | None, page_text: str) -> str | None:
+    """Infer structure type from Schedule B page headings when omitted from table columns."""
+    if page_num == 11:
+        return "VUP" if table_idx == 1 else "LVUP"
+    if page_num == 12:
+        return "LVUP" if table_idx == 1 else "SVUP"
+    if page_num == 13:
+        return "PUP" if table_idx == 1 else "FLYOVER"
+    if page_num == 14 and table_idx == 1:
+        return "FLYOVER"
+    lower = page_text.lower()
+    if "pipe culvert" in lower and "box culvert" not in lower:
+        return "Pipe Culvert"
+    if "box culvert" in lower and "pipe culvert" not in lower:
+        return "Box Culvert"
+    if "major bridges" in lower and "minor bridges" not in lower:
+        return "Major Bridge"
+    if "minor bridges" in lower and "major bridges" not in lower:
+        return "Minor Bridge"
+    return None
+
+
+def _extract_structures_from_schedule_b(rec: dict, page_text: str = "") -> list[StructureEntity]:
     """Extract proposed structures from Schedule B PDF tables."""
     rows: list[list[str | None]] = rec["content"]
     if len(rows) < 2:
         return []
     header_blob = " ".join(str(c or "") for r in rows[:4] for c in r).lower()
-    if "design" not in header_blob and "chainage" not in header_blob:
+    if "chainage" not in header_blob:
         return []
 
-    is_bridge_or_gs = "clear span" in header_blob or "super" in header_blob and "skew" in header_blob
-    is_culvert = "span arrangement" in header_blob and "width of" in header_blob
+    # Skip TCS schedule tables (handled separately) and non-structure tables
+    if "tcs no" in header_blob or "median drain" in header_blob or "service road" in header_blob:
+        return []
+
+    is_bridge_or_gs = "clear span" in header_blob or ("super" in header_blob and "skew" in header_blob)
+    is_culvert = ("span" in header_blob or "culvert" in header_blob or "dia" in header_blob) and (
+        "culvert" in header_blob or "span arrangement" in header_blob or "proposed" in header_blob
+    )
     if not (is_bridge_or_gs or is_culvert):
         return []
 
     doc_ref = _to_doc_ref(rec)
+    pg_type = _infer_schedule_b_page_type(doc_ref.source_locator.page, doc_ref.source_locator.table_index, page_text)
     entities: list[StructureEntity] = []
     for r_idx, row in enumerate(rows[1:], 2):
         cells = [str(c).replace("\n", " ").strip() if c is not None else "" for c in row]
@@ -186,15 +215,24 @@ def _extract_structures_from_schedule_b(rec: dict) -> list[StructureEntity]:
         ch_match = _CHAINAGE_SEARCH_RE.search(ch_tok).group(0)
 
         dim_cell = next((c for c in cells if _SPAN_RE.search(c)), "")
-        if is_culvert:
-            raw_type = "Box Culvert" if "box" in " ".join(cells).lower() else (
-                "Pipe Culvert" if "pipe" in " ".join(cells).lower() or "hpc" in " ".join(cells).lower() else "Culvert"
-            )
-        else:
+        row_blob = " ".join(cells).lower()
+        if "pipe culvert" in row_blob or "hpc" in row_blob:
+            raw_type = "Pipe Culvert"
+        elif "box culvert" in row_blob or "box" in row_blob:
+            raw_type = "Box Culvert"
+        elif "major bridge" in row_blob or "mjb" in row_blob:
+            raw_type = "Major Bridge"
+        elif "minor bridge" in row_blob or "mnb" in row_blob:
+            raw_type = "Minor Bridge"
+        elif any(k in row_blob for k in ("lvup", "vup", "svup", "pup", "flyover")):
             raw_type = next(
-                (c for c in cells if any(k in c.lower() for k in ("lvup", "vup", "pup", "flyover", "mjb", "mnb", "major", "minor", "bridge"))),
-                "Bridge/GradeSeparator",
+                c for c in cells if any(k in c.lower() for k in ("lvup", "vup", "svup", "pup", "flyover"))
             )
+        elif pg_type is not None:
+            raw_type = pg_type
+        else:
+            raw_type = "Bridge/GradeSeparator"
+
         norm_type = normalize_structure_type(raw_type)
         span_cnt, span_len, dim_key = parse_span_dimensions(dim_cell)
         ch_ref = build_chainage_reference(
@@ -237,17 +275,23 @@ def run_normalization(processed_data_dir: Path) -> dict[str, object]:
     kmz_refs: list[DocumentReference] = []
 
     for _doc_id, meta in manifest.items():
-        jsonl_path = meta.get("output_jsonl_path")
+        jsonl_path = meta.output_jsonl_path
         if not jsonl_path or not Path(jsonl_path).exists():
             continue
 
-        fname = meta["file_name"]
+        fname = meta.file_name
+        page_texts: dict[int, str] = {}
         with Path(jsonl_path).open("r", encoding="utf-8") as fh:
             for line in fh:
                 rec = json.loads(line)
                 ctype = rec["content_type"]
 
-                if ctype == ContentType.PLACEMARK.value:
+                if ctype == ContentType.PAGE_TEXT.value:
+                    pg = rec["source_locator"].get("page")
+                    if pg is not None:
+                        page_texts[pg] = rec["content"]
+
+                elif ctype == ContentType.PLACEMARK.value:
                     kmz_placemarks += 1
                     if len(kmz_refs) < 2:
                         kmz_refs.append(_to_doc_ref(rec))
@@ -340,7 +384,8 @@ def run_normalization(processed_data_dir: Path) -> dict[str, object]:
                     if fname == "Schedule A (NH-753B).pdf":
                         sch_a_structs.extend(_extract_structures_from_schedule_a(rec))
                     elif fname == "Schedule B (NH-753B).pdf":
-                        sch_b_structs.extend(_extract_structures_from_schedule_b(rec))
+                        pg = rec["source_locator"].get("page")
+                        sch_b_structs.extend(_extract_structures_from_schedule_b(rec, page_texts.get(pg, "")))
 
     tcs_unique = list(tcs_by_key.values())
     pp_unique = list(pp_by_key.values())

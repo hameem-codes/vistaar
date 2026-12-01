@@ -6,6 +6,7 @@ from backend.api.routes.extraction import router as extraction_router
 from backend.api.routes.health import router as health_router
 from backend.api.routes.inventory import router as inventory_router
 from backend.api.routes.normalization import router as normalization_router
+from backend.api.routes.validation import router as validation_router
 from backend.config import Settings, get_settings
 
 
@@ -28,6 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inventory_router)
     app.include_router(extraction_router)
     app.include_router(normalization_router)
+    app.include_router(validation_router)
     return app
 
 

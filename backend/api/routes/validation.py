@@ -10,6 +10,7 @@ from backend.validation import (
     build_default_registry,
     run_validation_engine,
 )
+from backend.workbench import WorkbenchStore
 
 router = APIRouter(prefix="/api/v1/validation", tags=["validation"])
 
@@ -35,7 +36,9 @@ def trigger_validation_run(
     settings: Settings = Depends(get_settings),
 ) -> ValidationRunReport:
     """Execute deterministic validation rules on normalized Phase 3 artifacts."""
-    return run_validation_engine(
+    report = run_validation_engine(
         settings.resolved_processed_data_dir,
         enabled_rule_ids=request.enabled_rule_ids,
     )
+    WorkbenchStore(settings.resolved_processed_data_dir).sync_validation_report(report)
+    return report

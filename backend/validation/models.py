@@ -32,6 +32,7 @@ class OfficerDecision(str, Enum):
     PENDING = "pending"
     ACCEPTED = "accepted"
     REJECTED = "rejected"
+    INVESTIGATING = "investigating"
     DEFERRED = "deferred"
 
 

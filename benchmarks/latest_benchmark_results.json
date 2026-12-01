@@ -1,0 +1,95 @@
+{
+  "benchmark_timestamp_utc": "2026-12-01T21:07:06.262169+00:00",
+  "seeded_ground_truth_benchmark": {
+    "elapsed_ms": 5.6,
+    "evidence_coverage_pct": 100.0,
+    "matching_outcomes": {
+      "exact_match": 1,
+      "probable_match": 0,
+      "ambiguous_match": 1,
+      "unmatched": 1
+    },
+    "per_rule_metrics": {
+      "CH001": {
+        "expected": 1,
+        "observed": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "CH002": {
+        "expected": 1,
+        "observed": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "CH003": {
+        "expected": 1,
+        "observed": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "XD001": {
+        "expected": 1,
+        "observed": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "BQ001": {
+        "expected": 1,
+        "observed": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "BQ002": {
+        "expected": 1,
+        "observed": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "IRC001": {
+        "expected": 1,
+        "observed": 1,
+        "tp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    }
+  },
+  "nh753b_performance_benchmark": {
+    "timings_ms": {
+      "cold_startup_ms": 105.32,
+      "cached_demo_startup_ms": 19.29,
+      "get_health_ms": 26.51,
+      "get_inventory_ms": 51.33,
+      "get_demo_status_ms": 122.23,
+      "get_dashboard_ms": 28.12,
+      "get_findings_ms": 55.47,
+      "get_evidence_ms": 957.5,
+      "post_pdf_export_ms": 193.7,
+      "post_excel_export_ms": 757.74,
+      "post_audit_export_ms": 133.29
+    },
+    "memory_current_mb": 2.243,
+    "memory_peak_mb": 7.803
+  }
+}

@@ -37,6 +37,10 @@ class Settings(BaseSettings):
         default=PROJECT_ROOT / "processed_data",
         description="Path where structured extraction outputs and manifests are stored.",
     )
+    demo_mode: bool = Field(
+        default=False,
+        description="If True, hydrate workbench from cached outputs on startup without reprocessing Datasets.",
+    )
 
     @property
     def resolved_datasets_dir(self) -> Path:

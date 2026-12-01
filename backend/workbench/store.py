@@ -99,8 +99,12 @@ class WorkbenchStore:
             return
         report_path = self.processed_data_dir / "validation" / "validation_report.json"
         if report_path.exists():
-            report = ValidationRunReport.model_validate_json(report_path.read_text(encoding="utf-8"))
-            self.sync_validation_report(report)
+            try:
+                report = ValidationRunReport.model_validate_json(report_path.read_text(encoding="utf-8"))
+                self.sync_validation_report(report)
+            except Exception:
+                # Corrupted validation_report.json is surfaced by SnapshotError / demo_status warnings
+                pass
 
     def sync_validation_report(self, report: ValidationRunReport) -> None:
         """Upsert findings for executed rules while preserving existing officer decisions."""
@@ -378,6 +382,68 @@ class WorkbenchStore:
             )
             for r in rows
         ]
+
+    def get_all_audit_entries(self) -> list[AuditEntry]:
+        """Return the complete append-only audit trail without modifying any records."""
+        self.ensure_hydrated()
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM audit_trail ORDER BY seq ASC").fetchall()
+        return [
+            AuditEntry(
+                audit_id=r["audit_id"],
+                finding_id=r["finding_id"],
+                previous_state=OfficerDecision(r["previous_state"]),
+                new_state=OfficerDecision(r["new_state"]),
+                action=r["action"],
+                reviewer=r["reviewer"],
+                reason_or_remarks=r["reason_or_remarks"],
+                timestamp_utc=datetime.fromisoformat(r["timestamp_utc"]),
+            )
+            for r in rows
+        ]
+
+    def get_all_corrections(self) -> list[ManualCorrectionRecord]:
+        """Return all recorded manual corrections without modifying any records."""
+        self.ensure_hydrated()
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM manual_corrections ORDER BY seq ASC").fetchall()
+        return [
+            ManualCorrectionRecord(
+                correction_id=r["correction_id"],
+                finding_id=r["finding_id"],
+                field_name=r["field_name"],
+                original_value=json.loads(r["original_value_json"]),
+                corrected_value=json.loads(r["corrected_value_json"]),
+                reason=r["reason"],
+                source_reference=r["source_reference"],
+                reviewer=r["reviewer"],
+                timestamp_utc=datetime.fromisoformat(r["timestamp_utc"]),
+            )
+            for r in rows
+        ]
+
+    def reset_demo_reviews(self) -> tuple[int, int, int]:
+        """Reset all officer decisions to pending and clear demo audit/corrections."""
+        self.ensure_hydrated()
+        with self._connect() as conn:
+            aud_cnt = conn.execute("SELECT COUNT(*) FROM audit_trail").fetchone()[0]
+            corr_cnt = conn.execute("SELECT COUNT(*) FROM manual_corrections").fetchone()[0]
+            rows = conn.execute("SELECT finding_id, payload_json FROM findings").fetchall()
+            for r in rows:
+                f = ValidationFinding.model_validate_json(r["payload_json"]).model_copy(
+                    update={"officer_decision": OfficerDecision.PENDING}
+                )
+                conn.execute(
+                    """
+                    UPDATE findings
+                    SET officer_decision = 'pending', latest_reviewer = NULL, latest_reason = NULL, updated_at_utc = NULL, payload_json = ?
+                    WHERE finding_id = ?
+                    """,
+                    (f.model_dump_json(), r["finding_id"]),
+                )
+            conn.execute("DELETE FROM audit_trail")
+            conn.execute("DELETE FROM manual_corrections")
+        return len(rows), aud_cnt, corr_cnt
 
     def get_dashboard_summary(self) -> DashboardSummary:
         self.ensure_hydrated()

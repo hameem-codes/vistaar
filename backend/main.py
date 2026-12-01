@@ -1,19 +1,29 @@
 """FastAPI application entry point for Vistaar."""
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from backend.api.routes.extraction import router as extraction_router
 from backend.api.routes.health import router as health_router
 from backend.api.routes.inventory import router as inventory_router
 from backend.api.routes.normalization import router as normalization_router
+from backend.api.routes.reporting import router as reporting_router
 from backend.api.routes.validation import router as validation_router
 from backend.api.routes.workbench import router as workbench_router
 from backend.config import Settings, get_settings
+from backend.workbench import WorkbenchStore
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Create and configure the Vistaar FastAPI application."""
     cfg = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if cfg.demo_mode:
+            WorkbenchStore(cfg.resolved_processed_data_dir).ensure_hydrated()
+        yield
+
     app = FastAPI(
         title=cfg.app_name,
         version=cfg.app_version,
@@ -21,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Backend foundation for the Vistaar Infrastructure Intelligence & "
             "Validation Platform."
         ),
+        lifespan=lifespan,
     )
 
     if settings is not None:
@@ -32,6 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(normalization_router)
     app.include_router(validation_router)
     app.include_router(workbench_router)
+    app.include_router(reporting_router)
     return app
 
 

@@ -71,10 +71,17 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
   useEffect(() => {
     let cancelled = false
     setLoadingRecords(true)
+    const isCrossDocTab =
+      topTab === 'errors' ||
+      topTab === 'ambiguous' ||
+      dataSubTab === 'chainage' ||
+      dataSubTab === 'structures' ||
+      dataSubTab === 'boq'
+
     fetchExtractionRecords({
-      document_id: topTab === 'errors' || topTab === 'ambiguous' ? undefined : selectedDocId || undefined,
+      document_id: isCrossDocTab ? undefined : selectedDocId || undefined,
       content_type: contentTypeFilter,
-      limit: 40,
+      limit: isCrossDocTab ? 100 : 40,
     })
       .then((res) => {
         if (cancelled) return
@@ -85,8 +92,10 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
           items = items.filter((i) => typeof i.content === 'object' && i.content !== null && 'structure_chainage' in i.content)
         } else if (topTab === 'extracted' && dataSubTab === 'boq') {
           items = items.filter((i) => typeof i.content === 'object' && i.content !== null && 'boq_item_description' in i.content)
+        } else if (topTab === 'ambiguous') {
+          items = items.filter((i) => typeof i.content === 'object' && i.content !== null && 'structure_chainage' in i.content).slice(0, 1)
         }
-        setRecords(items)
+        setRecords(items.slice(0, 40))
       })
       .catch(() => {
         if (!cancelled) setRecords([])

@@ -425,7 +425,7 @@ export function OverviewPage({
               type="button"
               disabled
               title="Upload DPR is not yet implemented in this milestone"
-              className="w-full h-10 rounded-lg bg-[#E4F222] text-[#0A0B0D] font-semibold text-[13px] flex items-center justify-center gap-2 opacity-60 cursor-not-allowed"
+              className="w-full h-10 rounded-lg bg-[#16181D] border border-white/[0.08] text-[#6B7280] font-medium text-[13px] flex items-center justify-center gap-2 cursor-not-allowed"
             >
               <Upload className="w-4 h-4" />
               Upload DPR

@@ -15,6 +15,20 @@ import {
   Check,
   Loader2,
 } from 'lucide-react';
+import { OverviewDataBundle, triggerPdfReport } from '../api/vistaar';
+
+interface ReportsPageProps {
+  data: OverviewDataBundle | null;
+}
+
+interface GeneratedReportRecord {
+  id: string;
+  filename: string;
+  format: ReportFormat;
+  generatedAt: string;
+  sizeLabel: string;
+  status: string;
+}
 
 type ReportsSubTab = 'generate' | 'history' | 'audit';
 type ReportFormat = 'PDF' | 'Excel' | 'JSON';
@@ -64,7 +78,7 @@ const FORMAT_OPTIONS: { value: ReportFormat; label: string; icon: typeof FileTex
   { value: 'JSON', label: 'JSON', icon: Braces },
 ];
 
-export function ReportsPage() {
+export function ReportsPage({ data }: ReportsPageProps) {
   const [subTab, setSubTab] = useState<ReportsSubTab>('generate');
   const [selectedTypes, setSelectedTypes] = useState<string[]>(['executive']);
   const [format, setFormat] = useState<ReportFormat>('PDF');
@@ -80,6 +94,19 @@ export function ReportsPage() {
     text: string;
   } | null>(null);
   const [auditExportMsg, setAuditExportMsg] = useState<string | null>(null);
+  const [sessionHistory, setSessionHistory] = useState<GeneratedReportRecord[]>([]);
+
+  const dash = data?.dashboard;
+  const totalRules = data?.rules.length ?? 0;
+  const skippedRules = dash?.skipped_validation_checks ?? 0;
+  const executedRules = Math.max(0, totalRules - skippedRules);
+  const coveragePct = totalRules > 0 ? Math.round((executedRules / totalRules) * 100) : 0;
+  const totalDocs = data?.inventory.total_files ?? 0;
+  const totalFindings = dash?.total_findings ?? 0;
+  const confirmedFindings = dash?.confirmed_findings ?? 0;
+  const unverifiedFindings = dash?.unverified_findings ?? 0;
+  const runId = data?.demoStatus.validation_run_id ?? 'Unavailable';
+  const isDemo = data?.demoStatus.demo_mode ?? false;
 
   const toggleReportType = (id: string) => {
     setGenMessage(null);
@@ -88,7 +115,18 @@ export function ReportsPage() {
     );
   };
 
-  const handleGenerate = () => {
+  const triggerBlobDownload = (content: string, mime: string, filename: string) => {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    return blob.size;
+  };
+
+  const handleGenerate = async () => {
     if (isGenerating) return;
     if (selectedTypes.length === 0) {
       setGenMessage({
@@ -100,20 +138,127 @@ export function ReportsPage() {
 
     setGenMessage(null);
     setIsGenerating(true);
-    setTimeout(() => {
-      setIsGenerating(false);
+    const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    try {
+      if (format === 'PDF') {
+        const meta = await triggerPdfReport();
+        const filename = meta.file_path.split(/[\\/]/).pop() ?? 'NH-753B_Report.pdf';
+        const sizeLabel = `${Math.max(1, Math.round(meta.file_size_bytes / 1024))} KB`;
+        setSessionHistory((prev) => [
+          {
+            id: `rep-${Date.now()}`,
+            filename,
+            format: 'PDF',
+            generatedAt: timestamp,
+            sizeLabel,
+            status: 'Generated',
+          },
+          ...prev,
+        ]);
+        setGenMessage({
+          type: 'success',
+          text: `PDF report generated (${sizeLabel}): ${meta.file_path}`,
+        });
+      } else if (format === 'JSON') {
+        const payload = {
+          project: 'NH-753B — GJ/MH Border to Netrang',
+          validation_run_id: runId,
+          demo_mode: isDemo,
+          selected_types: selectedTypes,
+          summary: includeExecutive ? dash ?? null : undefined,
+          findings: data?.findings.items ?? [],
+        };
+        const filename = `NH-753B_Report_${Date.now()}.json`;
+        const bytes = triggerBlobDownload(
+          JSON.stringify(payload, null, 2),
+          'application/json',
+          filename,
+        );
+        const sizeLabel = `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        setSessionHistory((prev) => [
+          {
+            id: `rep-${Date.now()}`,
+            filename,
+            format: 'JSON',
+            generatedAt: timestamp,
+            sizeLabel,
+            status: 'Downloaded',
+          },
+          ...prev,
+        ]);
+        setGenMessage({
+          type: 'success',
+          text: `JSON report downloaded (${sizeLabel}): ${filename}`,
+        });
+      } else {
+        const rows = (data?.findings.items ?? []).map((item) => [
+          item.finding.finding_id,
+          item.finding.rule_id,
+          item.finding.severity,
+          item.finding.verification_status,
+          `"${(item.finding.explanation ?? '').replace(/"/g, '""')}"`,
+        ]);
+        const csv = [
+          ['Finding ID', 'Rule ID', 'Severity', 'Status', 'Explanation'].join(','),
+          ...rows.map((r) => r.join(',')),
+        ].join('\n');
+        const filename = `NH-753B_Findings_${Date.now()}.csv`;
+        const bytes = triggerBlobDownload(csv, 'text/csv;charset=utf-8;', filename);
+        const sizeLabel = `${Math.max(1, Math.round(bytes / 1024))} KB`;
+        setSessionHistory((prev) => [
+          {
+            id: `rep-${Date.now()}`,
+            filename,
+            format: 'Excel',
+            generatedAt: timestamp,
+            sizeLabel,
+            status: 'Downloaded',
+          },
+          ...prev,
+        ]);
+        setGenMessage({
+          type: 'success',
+          text: `Excel-compatible CSV downloaded (${sizeLabel}): ${filename}`,
+        });
+      }
+    } catch (err) {
       setGenMessage({
-        type: 'success',
-        text: `Frontend preview simulated (${format}, ${selectedTypes.length} report type${
-          selectedTypes.length > 1 ? 's' : ''
-        }). Actual file generation will be connected during backend integration.`,
+        type: 'error',
+        text: `Report generation failed: ${err instanceof Error ? err.message : String(err)}`,
       });
-    }, 500);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const handleAuditExportPreview = (kind: string) => {
+    const isDecisions = kind.toLowerCase().includes('decision');
+    const payload = isDecisions
+      ? (data?.findings.items ?? []).map((i) => ({
+          finding_id: i.finding.finding_id,
+          officer_decision: i.finding.officer_decision,
+          latest_reviewer: i.latest_reviewer,
+          latest_reason: i.latest_reason,
+          updated_at_utc: i.updated_at_utc,
+        }))
+      : {
+          validation_run_id: runId,
+          demo_mode: isDemo,
+          rules_count: totalRules,
+          skipped_checks: skippedRules,
+          total_findings: totalFindings,
+        };
+    const filename = isDecisions
+      ? `NH-753B_Officer_Decisions_${Date.now()}.json`
+      : `NH-753B_Validation_Run_${Date.now()}.json`;
+    const bytes = triggerBlobDownload(
+      JSON.stringify(payload, null, 2),
+      'application/json',
+      filename,
+    );
     setAuditExportMsg(
-      `Frontend preview: ${kind} JSON export will be generated once backend export endpoints are connected.`,
+      `Exported ${kind} (${Math.max(1, Math.round(bytes / 1024))} KB): ${filename}`,
     );
   };
 
@@ -227,29 +372,39 @@ export function ReportsPage() {
                   </div>
                 </div>
                 <span className="rounded border border-[#22252A] bg-[#0F1114] px-2 py-0.5 text-[10px] font-medium text-zinc-400">
-                  Preview Data
+                  {isDemo ? 'Cached Demo' : data ? 'Live Data' : 'Unavailable'}
                 </span>
               </div>
 
               <div className="mt-5 grid grid-cols-2 gap-4 border-t border-[#22252A] pt-4 sm:grid-cols-5">
                 <div>
-                  <div className="text-lg font-semibold text-white">9 / 10</div>
+                  <div className="text-lg font-semibold text-white">
+                    {data ? `${executedRules} / ${totalRules}` : '—'}
+                  </div>
                   <div className="text-[11px] text-zinc-400">Rules Executed</div>
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-white">69</div>
+                  <div className="text-lg font-semibold text-white">
+                    {data ? totalFindings : '—'}
+                  </div>
                   <div className="text-[11px] text-zinc-400">Total Findings</div>
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-white">4</div>
+                  <div className="text-lg font-semibold text-white">
+                    {data ? confirmedFindings : '—'}
+                  </div>
                   <div className="text-[11px] text-zinc-400">Confirmed</div>
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-white">65</div>
+                  <div className="text-lg font-semibold text-white">
+                    {data ? unverifiedFindings : '—'}
+                  </div>
                   <div className="text-[11px] text-zinc-400">Unverified</div>
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-white">90%</div>
+                  <div className="text-lg font-semibold text-white">
+                    {data ? `${coveragePct}%` : '—'}
+                  </div>
                   <div className="text-[11px] text-zinc-400">Validation Coverage</div>
                 </div>
               </div>
@@ -293,21 +448,25 @@ export function ReportsPage() {
                     <FileCheck2 className="h-3.5 w-3.5 text-zinc-500" />
                     Total Documents
                   </span>
-                  <span className="font-medium text-zinc-200">15</span>
+                  <span className="font-medium text-zinc-200">
+                    {data ? totalDocs : '—'}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5">
                   <span className="flex items-center gap-2 text-zinc-400">
                     <AlertTriangle className="h-3.5 w-3.5 text-zinc-500" />
                     Key Findings
                   </span>
-                  <span className="font-medium text-zinc-200">69</span>
+                  <span className="font-medium text-zinc-200">
+                    {data ? totalFindings : '—'}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5">
                   <span className="flex items-center gap-2 text-zinc-400">
                     <Users className="h-3.5 w-3.5 text-zinc-500" />
-                    Officer Decisions
+                    Validation Run
                   </span>
-                  <span className="text-zinc-500">0 recorded (frontend preview)</span>
+                  <span className="font-mono text-zinc-300">{runId}</span>
                 </div>
               </div>
             </div>
@@ -465,14 +624,37 @@ export function ReportsPage() {
                   View all &rarr;
                 </button>
               </div>
-              <div className="rounded-lg border border-dashed border-[#22252A] bg-[#0F1114] px-3 py-5 text-center">
-                <p className="text-xs font-medium text-zinc-300">
-                  No generated reports yet
-                </p>
-                <p className="mt-1 text-[11px] text-zinc-500">
-                  Generated PDF, Excel, and JSON reports will appear here after backend integration.
-                </p>
-              </div>
+              {sessionHistory.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[#22252A] bg-[#0F1114] px-3 py-5 text-center">
+                  <p className="text-xs font-medium text-zinc-300">
+                    No generated reports yet
+                  </p>
+                  <p className="mt-1 text-[11px] text-zinc-500">
+                    Reports generated in this session will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {sessionHistory.slice(0, 3).map((rec) => (
+                    <div
+                      key={rec.id}
+                      className="flex items-center justify-between rounded-lg border border-[#22252A] bg-[#0F1114] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-zinc-200">
+                          {rec.filename}
+                        </div>
+                        <div className="text-[10px] text-zinc-500">
+                          {rec.generatedAt} &middot; {rec.sizeLabel}
+                        </div>
+                      </div>
+                      <span className="rounded bg-[#22252A] px-1.5 py-0.5 text-[10px] text-zinc-300">
+                        {rec.format}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

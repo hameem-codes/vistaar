@@ -85,7 +85,7 @@ export function App() {
           ) : activeTab === 'workbench' ? (
             <ReviewWorkbenchPage />
           ) : activeTab === 'reports' ? (
-            <ReportsPage />
+            <ReportsPage data={data} />
           ) : activeTab === 'settings' ? (
             <SettingsPage />
           ) : (

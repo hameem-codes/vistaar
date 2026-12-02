@@ -191,3 +191,52 @@ export async function reprocessDocument(relativePath: string): Promise<void> {
     body: JSON.stringify({ relative_paths: [relativePath], force: true }),
   })
 }
+
+export interface ExtractionSummaryStats {
+  total_documents: number
+  total_records: number
+  total_tables: number
+  chainage_records: number
+  structures: number
+  boq_items: number
+  extraction_errors: number
+  ambiguous_records: number
+}
+
+export interface ExtractedRecordItem {
+  document_id: string
+  file_name: string
+  relative_path: string
+  file_format: string
+  reference: string
+  content: unknown
+  content_type: string
+  extraction_method: string
+  confidence: number | null
+  extraction_status: string
+  error_message?: string | null
+}
+
+export async function fetchExtractionSummary(): Promise<ExtractionSummaryStats> {
+  return fetchJson('/api/v1/extraction/summary')
+}
+
+export async function fetchExtractionRecords(params: {
+  document_id?: string
+  content_type?: string
+  limit?: number
+}): Promise<{ count: number; items: ExtractedRecordItem[] }> {
+  const sp = new URLSearchParams()
+  if (params.document_id) sp.set('document_id', params.document_id)
+  if (params.content_type) sp.set('content_type', params.content_type)
+  sp.set('limit', String(params.limit ?? 50))
+  return fetchJson(`/api/v1/extraction/records?${sp.toString()}`)
+}
+
+export async function runAllExtraction(force = false): Promise<{ processed_count: number; skipped_count: number; total_records_extracted: number }> {
+  return fetchJson('/api/v1/extraction/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ force }),
+  })
+}

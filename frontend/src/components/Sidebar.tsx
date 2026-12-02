@@ -1,5 +1,4 @@
 import {
-  Activity,
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
@@ -9,20 +8,17 @@ import {
   Flag,
   FolderKanban,
   Home,
-  Layers,
   Settings,
 } from 'lucide-react'
 
 export type NavTabId =
   | 'overview'
   | 'documents'
+  | 'extraction'
   | 'validation'
   | 'findings'
-  | 'extraction'
-  | 'checks'
   | 'workbench'
   | 'reports'
-  | 'activity'
   | 'settings'
   | 'projects'
 
@@ -35,13 +31,11 @@ interface NavItem {
 const PRIMARY_NAV: NavItem[] = [
   { id: 'overview', label: 'Overview', icon: Home },
   { id: 'documents', label: 'Documents', icon: FileText },
+  { id: 'extraction', label: 'Extraction', icon: Database },
   { id: 'validation', label: 'Validation', icon: CheckCircle2 },
   { id: 'findings', label: 'Findings', icon: Flag },
-  { id: 'extraction', label: 'Extraction', icon: Database },
-  { id: 'checks', label: 'Checks', icon: Layers },
   { id: 'workbench', label: 'Review Workbench', icon: ClipboardCheck },
   { id: 'reports', label: 'Reports', icon: FileBarChart2 },
-  { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'settings', label: 'Settings', icon: Settings },
 ]
 

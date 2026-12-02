@@ -3,18 +3,17 @@ import { loadOverviewData, OverviewDataBundle } from './api/vistaar'
 import { Header } from './components/Header'
 import { NavTabId, Sidebar } from './components/Sidebar'
 import { DocumentsPage } from './pages/DocumentsPage'
+import { ExtractionPage } from './pages/ExtractionPage'
 import { OverviewPage } from './pages/OverviewPage'
 
 const TAB_LABELS: Record<NavTabId, string> = {
   overview: 'Overview',
   documents: 'Documents',
+  extraction: 'Extraction',
   validation: 'Validation',
   findings: 'Findings',
-  extraction: 'Extraction',
-  checks: 'Checks',
   workbench: 'Review Workbench',
   reports: 'Reports',
-  activity: 'Activity',
   settings: 'Settings',
   projects: 'Projects',
 }
@@ -72,6 +71,8 @@ export function App() {
               error={error}
               onRefresh={refresh}
             />
+          ) : activeTab === 'extraction' ? (
+            <ExtractionPage data={data} onRefresh={refresh} />
           ) : (
             <div className="px-7 py-10 max-w-[900px]">
               <div className="rounded-xl bg-[#111317] border border-white/[0.08] p-6">

@@ -390,7 +390,7 @@ export function OverviewPage({
               </h2>
               <button
                 type="button"
-                onClick={() => onNavigateTab('activity')}
+                onClick={() => onNavigateTab('extraction')}
                 className="inline-flex items-center gap-1 text-[12px] text-[#9CA3AF] hover:text-[#F4F4F5] transition-colors"
               >
                 View all <ArrowRight className="w-3.5 h-3.5" />

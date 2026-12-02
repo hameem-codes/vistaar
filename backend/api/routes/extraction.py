@@ -113,3 +113,84 @@ def get_document_preview(
         "status": summary.status.value,
         "samples": samples,
     }
+
+
+@router.get("/summary", summary="Aggregate extraction summary across processed documents")
+def get_extraction_summary(
+    settings: Settings = Depends(get_settings),
+) -> dict[str, object]:
+    """Return real aggregate counts from manifest.json and normalized/matching outputs."""
+    proc = settings.resolved_processed_data_dir
+    manifest = load_manifest(proc)
+
+    total_tables = sum(m.tables_extracted for m in manifest.values())
+    total_formula_errors = sum(m.formula_errors_detected for m in manifest.values())
+    total_records = sum(m.records_extracted for m in manifest.values())
+
+    norm_dir = proc / "normalized"
+    tcs_count = 0
+    struct_count = 0
+    boq_count = 0
+    ambig_count = 0
+
+    summary_path = norm_dir / "summary.json"
+    if summary_path.exists():
+        try:
+            ns = json.loads(summary_path.read_text(encoding="utf-8"))
+            tcs_count = ns.get("tcs_segments_unique_count", 0)
+            struct_count = ns.get("structures_unique_count", 0)
+            boq_count = ns.get("boq_items_count", 0)
+            ambig_count = ns.get("ambiguous_context_count", 0)
+        except Exception:
+            pass
+
+    match_path = norm_dir / "matching_report.json"
+    if match_path.exists():
+        try:
+            mr = json.loads(match_path.read_text(encoding="utf-8"))
+            ambig_count += mr.get("counts_by_classification", {}).get("ambiguous_match", 0)
+        except Exception:
+            pass
+
+    return {
+        "total_documents": len(manifest),
+        "total_records": total_records,
+        "total_tables": total_tables,
+        "chainage_records": tcs_count,
+        "structures": struct_count,
+        "boq_items": boq_count,
+        "extraction_errors": total_formula_errors,
+        "ambiguous_records": ambig_count,
+    }
+
+
+@router.get("/records", summary="Query extracted records by document_id and content_type")
+def get_extraction_records(
+    document_id: str | None = Query(default=None),
+    content_type: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, object]:
+    """Read extracted JSONL records for the Extraction tab without modifying Datasets/."""
+    manifest = load_manifest(settings.resolved_processed_data_dir)
+    targets = [manifest[document_id]] if (document_id and document_id in manifest) else list(manifest.values())
+
+    items: list[dict[str, object]] = []
+    for meta in targets:
+        if not meta.output_jsonl_path:
+            continue
+        p = Path(meta.output_jsonl_path)
+        if not p.exists():
+            continue
+        with p.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                rec = json.loads(line)
+                if content_type and rec.get("content_type") != content_type:
+                    continue
+                if rec.get("content_type") == "document_metadata":
+                    continue
+                items.append(rec)
+                if len(items) >= limit:
+                    return {"count": len(items), "items": items}
+
+    return {"count": len(items), "items": items}

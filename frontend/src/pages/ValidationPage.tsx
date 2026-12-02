@@ -94,7 +94,12 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
           )
         }
       })
-      .catch(() => setLatestReport(null))
+      .catch((err) => {
+        setLatestReport(null)
+        setBanner(
+          `Could not load /api/v1/validation/latest (${err instanceof Error ? err.message : String(err)}). Restart uvicorn on port 8000 if recently updated.`
+        )
+      })
   }, [data])
 
   const summaryByRuleId = useMemo(() => {
@@ -142,9 +147,19 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
   const selectedRuleSummary = selectedRule ? summaryByRuleId.get(selectedRule.rule_id) : undefined
 
   const totalRules = rules.length
-  const executedRules = latestReport?.executed_rules ?? 0
-  const skippedRules = latestReport?.skipped_rules ?? 0
+  const skippedRuleIds = useMemo(
+    () => new Set(data?.dashboard.skipped_rule_ids ?? []),
+    [data?.dashboard.skipped_rule_ids]
+  )
+  const executedRules =
+    latestReport?.executed_rules ??
+    (data?.demoStatus.cached_outputs_available ? Math.max(0, totalRules - skippedRuleIds.size) : 0)
+  const skippedRules =
+    latestReport?.skipped_rules ??
+    (data?.demoStatus.cached_outputs_available ? skippedRuleIds.size : 0)
   const totalFindings = latestReport?.total_findings ?? data?.dashboard.total_findings ?? 0
+  const lastValidationIso =
+    latestReport?.executed_at_utc ?? data?.demoStatus.cached_generated_at_utc
   const progressPct = totalRules > 0 ? Math.round((executedRules / totalRules) * 100) : 0
 
   const handleRunValidation = async () => {
@@ -247,7 +262,7 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
               <div className="lg:col-span-3">
                 <div className="text-[11px] text-[#8A8F98]">Last Validation</div>
                 <div className="text-[14px] font-medium text-[#F4F4F5] mt-1">
-                  {formatUtc(latestReport?.executed_at_utc)}
+                  {formatUtc(lastValidationIso)}
                 </div>
               </div>
               <div className="lg:col-span-2">

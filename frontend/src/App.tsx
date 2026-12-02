@@ -8,6 +8,7 @@ import { FindingsPage } from './pages/FindingsPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { ReportsPage } from './pages/ReportsPage'
 import { ReviewWorkbenchPage } from './pages/ReviewWorkbenchPage'
+import { SettingsPage } from './pages/SettingsPage'
 import { ValidationPage } from './pages/ValidationPage'
 
 const TAB_LABELS: Record<NavTabId, string> = {
@@ -85,6 +86,8 @@ export function App() {
             <ReviewWorkbenchPage />
           ) : activeTab === 'reports' ? (
             <ReportsPage />
+          ) : activeTab === 'settings' ? (
+            <SettingsPage />
           ) : (
             <div className="px-7 py-10 max-w-[900px]">
               <div className="rounded-xl bg-[#111317] border border-white/[0.08] p-6">

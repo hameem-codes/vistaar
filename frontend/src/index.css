@@ -11,4 +11,48 @@
   .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
+
+  input[type='checkbox'] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    min-height: 15px;
+    border-radius: 4px;
+    border: 1px solid #32363f;
+    background-color: #111317;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 11px 11px;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+    vertical-align: middle;
+  }
+
+  input[type='checkbox']:hover:not(:disabled) {
+    border-color: #525866;
+  }
+
+  input[type='checkbox']:focus-visible {
+    outline: 2px solid #e4f222;
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox']:checked {
+    background-color: #e4f222;
+    border-color: #e4f222;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%230A0B0D' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+
+  input[type='checkbox']:indeterminate {
+    background-color: #e4f222;
+    border-color: #e4f222;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M4 8H12' stroke='%230A0B0D' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+
+  input[type='checkbox']:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }

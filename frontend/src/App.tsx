@@ -4,6 +4,7 @@ import { Header } from './components/Header'
 import { NavTabId, Sidebar } from './components/Sidebar'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { ExtractionPage } from './pages/ExtractionPage'
+import { FindingsPage } from './pages/FindingsPage'
 import { OverviewPage } from './pages/OverviewPage'
 import { ValidationPage } from './pages/ValidationPage'
 
@@ -76,6 +77,8 @@ export function App() {
             <ExtractionPage data={data} onRefresh={refresh} />
           ) : activeTab === 'validation' ? (
             <ValidationPage data={data} onRefresh={refresh} />
+          ) : activeTab === 'findings' ? (
+            <FindingsPage />
           ) : (
             <div className="px-7 py-10 max-w-[900px]">
               <div className="rounded-xl bg-[#111317] border border-white/[0.08] p-6">

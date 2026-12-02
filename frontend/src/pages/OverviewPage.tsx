@@ -2,7 +2,6 @@ import { ArrowRight, FileText, Layers, Play, RefreshCw, Upload } from 'lucide-re
 import { useState } from 'react'
 import {
   OverviewDataBundle,
-  triggerPdfReport,
   triggerValidationRun,
 } from '../api/vistaar'
 import { NavTabId } from '../components/Sidebar'
@@ -142,21 +141,6 @@ export function OverviewPage({
     }
   }
 
-  const handleGenerateReport = async () => {
-    setBusyAction('report')
-    setActionBanner(null)
-    try {
-      const meta = await triggerPdfReport()
-      setActionBanner(
-        `PDF report generated (${Math.round(meta.file_size_bytes / 1024)} KB): ${meta.file_path}`
-      )
-    } catch (err) {
-      setActionBanner(`Report generation failed: ${err instanceof Error ? err.message : String(err)}`)
-    } finally {
-      setBusyAction(null)
-    }
-  }
-
   return (
     <div className="px-7 py-6 w-full space-y-5">
       {/* Page Title Row */}
@@ -175,8 +159,16 @@ export function OverviewPage({
 
         <div className="flex items-center gap-3 pt-1">
           <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#14161A] border border-white/[0.08] text-[12px] text-[#D1D5DB]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#9CA3AF]" />
-            {data?.demoStatus.demo_mode ? 'Cached Demo' : 'In Progress'}
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                error && !data ? 'bg-[#E57373]' : 'bg-[#9CA3AF]'
+              }`}
+            />
+            {error && !data
+              ? 'Backend Unavailable'
+              : data?.demoStatus.demo_mode
+                ? 'Cached Demo'
+                : 'In Progress'}
           </span>
           <span className="text-[12px] text-[#6B7280]">
             Last updated {formatRelativeOrIso(data?.demoStatus.cached_generated_at_utc)}
@@ -217,6 +209,32 @@ export function OverviewPage({
           >
             Dismiss
           </button>
+        </div>
+      )}
+
+      {/* Loading Skeleton */}
+      {loading && !data && (
+        <div className="space-y-5 animate-pulse">
+          <div className="h-28 rounded-xl bg-[#111317] border border-white/[0.08]" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-8 h-80 rounded-xl bg-[#111317] border border-white/[0.08]" />
+            <div className="lg:col-span-4 space-y-5">
+              <div className="h-28 rounded-xl bg-[#111317] border border-white/[0.08]" />
+              <div className="h-36 rounded-xl bg-[#111317] border border-white/[0.08]" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Unprocessed Project Empty State */}
+      {!loading && !error && !dash && totalDocs === 0 && (
+        <div className="rounded-xl bg-[#111317] border border-white/[0.08] p-8 text-center">
+          <h2 className="text-[16px] font-semibold text-[#F4F4F5]">
+            Project not yet processed
+          </h2>
+          <p className="text-[13px] text-[#8A8F98] mt-1">
+            Upload DPR documents and run validation to populate project metrics and findings.
+          </p>
         </div>
       )}
 
@@ -423,9 +441,8 @@ export function OverviewPage({
 
             <button
               type="button"
-              disabled
-              title="Upload DPR is not yet implemented in this milestone"
-              className="w-full h-10 rounded-lg bg-[#16181D] border border-white/[0.08] text-[#6B7280] font-medium text-[13px] flex items-center justify-center gap-2 cursor-not-allowed"
+              onClick={() => onNavigateTab('documents')}
+              className="w-full h-10 rounded-lg bg-[#E4F222] hover:opacity-90 text-black font-semibold text-[13px] flex items-center justify-center gap-2 transition-opacity cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               Upload DPR
@@ -446,21 +463,17 @@ export function OverviewPage({
 
               <button
                 type="button"
-                disabled={busyAction !== null || !data}
-                onClick={() => void handleGenerateReport()}
-                className="h-11 px-2.5 rounded-lg bg-[#16181D] hover:bg-[#1C1F26] border border-white/[0.08] text-[11.5px] font-medium text-[#E4E4E7] flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                onClick={() => onNavigateTab('reports')}
+                className="h-11 px-2.5 rounded-lg bg-[#16181D] hover:bg-[#1C1F26] border border-white/[0.08] text-[11.5px] font-medium text-[#E4E4E7] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <FileText className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
-                <span className="leading-tight text-left">
-                  {busyAction === 'report' ? 'Exporting...' : 'Generate Report'}
-                </span>
+                <span className="leading-tight text-left">Generate Report</span>
               </button>
 
               <button
                 type="button"
-                disabled
-                title="Configure Checks is not yet implemented in this milestone"
-                className="h-11 px-2.5 rounded-lg bg-[#16181D] border border-white/[0.08] text-[11.5px] font-medium text-[#E4E4E7] flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed"
+                onClick={() => onNavigateTab('validation')}
+                className="h-11 px-2.5 rounded-lg bg-[#16181D] hover:bg-[#1C1F26] border border-white/[0.08] text-[11.5px] font-medium text-[#E4E4E7] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Layers className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
                 <span className="leading-tight text-left">Configure Checks</span>

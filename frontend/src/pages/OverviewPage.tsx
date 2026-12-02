@@ -158,7 +158,7 @@ export function OverviewPage({
   }
 
   return (
-    <div className="px-7 py-6 max-w-[1440px] mx-auto space-y-5">
+    <div className="px-7 py-6 w-full space-y-5">
       {/* Page Title Row */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -195,8 +195,15 @@ export function OverviewPage({
 
       {/* Backend Error / Action Banner */}
       {error && (
-        <div className="rounded-lg bg-[#2A1416] border border-[#522428] px-4 py-2.5 text-[12px] text-[#FCA5A5]">
-          Backend unavailable ({error}). Start FastAPI on port 8000 to load live NH-753B metrics. No placeholder metrics are fabricated.
+        <div className="rounded-lg bg-[#2A1416] border border-[#522428] px-4 py-2.5 text-[12.5px] text-[#FCA5A5] flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => void onRefresh()}
+            className="text-[#FCA5A5] hover:text-white text-[11.5px] font-medium underline shrink-0"
+          >
+            Retry
+          </button>
         </div>
       )}
 
@@ -416,12 +423,9 @@ export function OverviewPage({
 
             <button
               type="button"
-              onClick={() =>
-                setActionBanner(
-                  'Upload DPR is not implemented in this milestone; NH-753B source dataset is mounted read-only.'
-                )
-              }
-              className="w-full h-10 rounded-lg bg-[#E4F222] hover:bg-[#d8e61e] text-[#0A0B0D] font-semibold text-[13px] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              disabled
+              title="Upload DPR is not yet implemented in this milestone"
+              className="w-full h-10 rounded-lg bg-[#E4F222] text-[#0A0B0D] font-semibold text-[13px] flex items-center justify-center gap-2 opacity-60 cursor-not-allowed"
             >
               <Upload className="w-4 h-4" />
               Upload DPR
@@ -454,8 +458,9 @@ export function OverviewPage({
 
               <button
                 type="button"
-                onClick={() => onNavigateTab('checks')}
-                className="h-11 px-2.5 rounded-lg bg-[#16181D] hover:bg-[#1C1F26] border border-white/[0.08] text-[11.5px] font-medium text-[#E4E4E7] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                disabled
+                title="Configure Checks is not yet implemented in this milestone"
+                className="h-11 px-2.5 rounded-lg bg-[#16181D] border border-white/[0.08] text-[11.5px] font-medium text-[#E4E4E7] flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed"
               >
                 <Layers className="w-3.5 h-3.5 text-[#9CA3AF] shrink-0" />
                 <span className="leading-tight text-left">Configure Checks</span>

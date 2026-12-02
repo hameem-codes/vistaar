@@ -88,10 +88,19 @@ export interface ExportMetadata {
 }
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init)
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch {
+    throw new Error('Unable to reach the Vistaar backend service.')
+  }
   if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`HTTP ${res.status}: ${text}`)
+    if (res.status >= 500) {
+      throw new Error(
+        'Vistaar backend service is currently unavailable. Please ensure the API server is running on port 8000.'
+      )
+    }
+    throw new Error(`Request could not be completed (status ${res.status}).`)
   }
   return res.json() as Promise<T>
 }

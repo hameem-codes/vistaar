@@ -37,6 +37,7 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
 
   const [summary, setSummary] = useState<ExtractionSummaryStats | null>(null)
   const [records, setRecords] = useState<ExtractedRecordItem[]>([])
+  const [recordSearch, setRecordSearch] = useState('')
   const [loadingRecords, setLoadingRecords] = useState(false)
   const [runningExtraction, setRunningExtraction] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
@@ -147,10 +148,21 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
     URL.revokeObjectURL(url)
   }
 
+  const filteredRecords = useMemo(() => {
+    const q = recordSearch.trim().toLowerCase()
+    if (!q) return records
+    return records.filter(
+      (r) =>
+        r.file_name.toLowerCase().includes(q) ||
+        r.reference.toLowerCase().includes(q) ||
+        JSON.stringify(r.content).toLowerCase().includes(q)
+    )
+  }, [records, recordSearch])
+
   const samples = preview?.samples ?? []
   const activeSample = samples[previewIdx]
   const uniqueSources = Array.from(
-    new Map(records.map((r) => [`${r.file_name}:${r.reference}`, r])).values()
+    new Map(filteredRecords.map((r) => [`${r.file_name}:${r.reference}`, r])).values()
   ).slice(0, 6)
 
   return (
@@ -187,6 +199,13 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
             <Download className="w-3.5 h-3.5 text-[#9CA3AF]" />
             Export
           </button>
+          <input
+            type="text"
+            value={recordSearch}
+            onChange={(e) => setRecordSearch(e.target.value)}
+            placeholder="Filter records..."
+            className="h-9 w-44 rounded-lg bg-[#111317] border border-white/[0.08] px-3 text-[12.5px] text-[#E4E4E7] placeholder:text-[#6B7280] focus:outline-none focus:border-white/[0.2]"
+          />
         </div>
       </div>
 

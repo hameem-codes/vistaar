@@ -1,0 +1,132 @@
+export interface InventoryResponse {
+  datasets_dir: string
+  exists: boolean
+  scanned_at_utc: string
+  total_files: number
+  total_size_mb: number
+  counts_by_format: Record<string, number>
+}
+
+export interface DashboardSummary {
+  total_findings: number
+  findings_by_severity: Record<string, number>
+  confirmed_findings: number
+  unverified_findings: number
+  pending_review: number
+  accepted_findings: number
+  rejected_findings: number
+  investigating_findings: number
+  skipped_validation_checks: number
+  skipped_rule_ids: string[]
+  total_manual_corrections: number
+  total_audit_entries: number
+}
+
+export interface SourceDocumentRef {
+  document_id: string
+  file_name: string
+  relative_path: string
+  file_format: string
+  reference: string
+}
+
+export interface ValidationFinding {
+  finding_id: string
+  rule_id: string
+  rule_version: string
+  severity: 'critical' | 'high' | 'medium' | 'low' | 'info'
+  verification_status: 'confirmed' | 'unverified' | 'skipped'
+  officer_decision: string
+  source_documents: SourceDocumentRef[]
+  explanation: string
+}
+
+export interface FindingDetailResponse {
+  finding: ValidationFinding
+  latest_reviewer: string | null
+  latest_reason: string | null
+  updated_at_utc: string | null
+}
+
+export interface FindingsListResponse {
+  total_matching: number
+  items: FindingDetailResponse[]
+}
+
+export interface RuleMetadata {
+  rule_id: string
+  rule_name: string
+  severity: string
+  rule_version: string
+}
+
+export interface DemoStatusResponse {
+  demo_mode: boolean
+  cached_outputs_available: boolean
+  validation_run_id: string | null
+  cached_generated_at_utc: string | null
+  restored_findings_count: number
+  pending_review_count: number
+  reviewed_count: number
+  warnings: string[]
+}
+
+export interface ExtractionDocSummary {
+  document_id: string
+  file_name: string
+  status: string
+  records_extracted: number
+  extracted_at_utc: string
+}
+
+export interface ExportMetadata {
+  export_type: string
+  file_path: string
+  file_size_bytes: number
+  generated_at_utc: string
+  validation_run_id: string | null
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init)
+  if (!res.ok) {
+    const text = await res.text()
+    throw new Error(`HTTP ${res.status}: ${text}`)
+  }
+  return res.json() as Promise<T>
+}
+
+export interface OverviewDataBundle {
+  inventory: InventoryResponse
+  dashboard: DashboardSummary
+  findings: FindingsListResponse
+  rules: RuleMetadata[]
+  demoStatus: DemoStatusResponse
+  extractionStatus: ExtractionDocSummary[]
+}
+
+export async function loadOverviewData(): Promise<OverviewDataBundle> {
+  const [inventory, dashboard, findings, rules, demoStatus, extractionStatus] =
+    await Promise.all([
+      fetchJson<InventoryResponse>('/api/v1/inventory'),
+      fetchJson<DashboardSummary>('/api/v1/workbench/dashboard'),
+      fetchJson<FindingsListResponse>('/api/v1/workbench/findings?limit=100'),
+      fetchJson<RuleMetadata[]>('/api/v1/validation/rules'),
+      fetchJson<DemoStatusResponse>('/api/v1/demo/status'),
+      fetchJson<ExtractionDocSummary[]>('/api/v1/extraction/status'),
+    ])
+
+  return { inventory, dashboard, findings, rules, demoStatus, extractionStatus }
+}
+
+export async function triggerValidationRun(): Promise<{ run_id: string; total_findings: number }> {
+  return fetchJson('/api/v1/validation/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  })
+}
+
+export async function triggerPdfReport(): Promise<ExportMetadata> {
+  return fetchJson('/api/v1/reports/pdf', { method: 'POST' })
+}

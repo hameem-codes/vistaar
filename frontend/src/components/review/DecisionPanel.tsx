@@ -82,7 +82,7 @@ export function DecisionPanel({
         <span className="font-mono text-xs text-zinc-500">{findingId}</span>
       </div>
 
-      <div className="space-y-2">
+      <div className="grid grid-cols-3 gap-2">
         {DECISION_OPTIONS.map((opt) => {
           const Icon = opt.icon;
           const isSelected = selectedDecision === opt.value;
@@ -94,34 +94,24 @@ export function DecisionPanel({
                 setSelectedDecision(opt.value);
                 if (error) setError(null);
               }}
-              className={`flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${
+              className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-center transition-colors ${
                 isSelected
                   ? opt.activeBorder
                   : 'border-[#22252A] bg-[#0F1114] hover:border-zinc-700'
               }`}
             >
-              <span
-                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                  isSelected ? 'border-[#E4F222]' : 'border-zinc-600'
-                }`}
-              >
-                {isSelected && <span className="h-2 w-2 rounded-full bg-[#E4F222]" />}
-              </span>
               <Icon
-                className={`h-4 w-4 shrink-0 ${
+                className={`h-3.5 w-3.5 shrink-0 ${
                   isSelected ? opt.activeText : 'text-zinc-400'
                 }`}
               />
-              <div className="min-w-0 flex-1">
-                <div
-                  className={`text-xs font-medium ${
-                    isSelected ? opt.activeText : 'text-zinc-200'
-                  }`}
-                >
-                  {opt.label}
-                </div>
-                <div className="text-[11px] text-zinc-500">{opt.description}</div>
-              </div>
+              <span
+                className={`text-xs font-medium ${
+                  isSelected ? opt.activeText : 'text-zinc-200'
+                }`}
+              >
+                {opt.label}
+              </span>
             </button>
           );
         })}

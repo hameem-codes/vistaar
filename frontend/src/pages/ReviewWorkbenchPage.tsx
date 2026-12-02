@@ -108,7 +108,7 @@ export function ReviewWorkbenchPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="px-7 py-6 space-y-5">
       {/* Page Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -176,8 +176,10 @@ export function ReviewWorkbenchPage() {
         <div className="space-y-4 xl:col-span-5">
           <FindingSummary finding={currentFinding} />
           <ExtractedExpectedComparison rows={currentFinding.comparisonRows} />
-          <EngineeringRulePanel finding={currentFinding} />
-          <FindingExplanation explanation={currentFinding.findingExplanation} />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <EngineeringRulePanel finding={currentFinding} />
+            <FindingExplanation explanation={currentFinding.findingExplanation} />
+          </div>
           <ManualCorrectionPanel
             finding={currentFinding}
             onSaveCorrection={handleSaveCorrection}

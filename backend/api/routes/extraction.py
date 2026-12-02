@@ -1,6 +1,8 @@
 """Extraction pipeline API routes."""
 
-from fastapi import APIRouter, Depends
+import json
+from pathlib import Path
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.config import Settings, get_settings
@@ -10,6 +12,7 @@ from backend.extraction import (
     load_manifest,
     run_extraction_pipeline,
 )
+from backend.extraction.base import compute_document_id
 from backend.inventory import DocumentCategory, DocumentFormat
 
 router = APIRouter(prefix="/api/v1/extraction", tags=["extraction"])
@@ -64,3 +67,46 @@ def get_extraction_status(
     """Return all document extraction summaries recorded in processed_data/manifest.json."""
     manifest = load_manifest(settings.resolved_processed_data_dir)
     return list(manifest.values())
+
+
+@router.get("/preview", summary="Preview first extracted records for a document")
+def get_document_preview(
+    relative_path: str = Query(..., description="Relative path of the document inside Datasets/"),
+    limit: int = Query(default=5, ge=1, le=20),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, object]:
+    """Return a lightweight preview from processed_data/documents/<doc_id>.jsonl."""
+    doc_id = compute_document_id(relative_path)
+    manifest = load_manifest(settings.resolved_processed_data_dir)
+    summary = manifest.get(doc_id)
+    if summary is None or not summary.output_jsonl_path:
+        raise HTTPException(status_code=404, detail="Document has not been extracted yet.")
+
+    jsonl_path = Path(summary.output_jsonl_path)
+    if not jsonl_path.exists():
+        raise HTTPException(status_code=404, detail="Extracted JSONL file not found.")
+
+    samples: list[dict[str, object]] = []
+    with jsonl_path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            rec = json.loads(line)
+            if rec.get("content_type") == "document_metadata":
+                continue
+            content = rec.get("content")
+            if isinstance(content, str) and len(content) > 600:
+                content = content[:600] + "..."
+            samples.append({
+                "reference": rec.get("reference"),
+                "content_type": rec.get("content_type"),
+                "status": rec.get("extraction_status"),
+                "content": content,
+            })
+            if len(samples) >= limit:
+                break
+
+    return {
+        "document_id": doc_id,
+        "file_name": summary.file_name,
+        "status": summary.status.value,
+        "samples": samples,
+    }

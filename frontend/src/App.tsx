@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { loadOverviewData, OverviewDataBundle } from './api/vistaar'
 import { Header } from './components/Header'
 import { NavTabId, Sidebar } from './components/Sidebar'
+import { DocumentsPage } from './pages/DocumentsPage'
 import { OverviewPage } from './pages/OverviewPage'
 
 const TAB_LABELS: Record<NavTabId, string> = {
@@ -63,6 +64,13 @@ export function App() {
               searchQuery={searchQuery}
               onRefresh={refresh}
               onNavigateTab={setActiveTab}
+            />
+          ) : activeTab === 'documents' ? (
+            <DocumentsPage
+              data={data}
+              loading={loading}
+              error={error}
+              onRefresh={refresh}
             />
           ) : (
             <div className="px-7 py-10 max-w-[900px]">

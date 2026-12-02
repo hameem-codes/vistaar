@@ -1,3 +1,16 @@
+export interface DatasetFileRecord {
+  file_name: string
+  relative_path: string
+  folder_group: string
+  extension: string
+  format: 'pdf' | 'xlsx' | 'pptx' | 'kmz' | 'other'
+  category: string
+  size_bytes: number
+  size_mb: number
+  modified_at_utc: string
+  processing_status: string
+}
+
 export interface InventoryResponse {
   datasets_dir: string
   exists: boolean
@@ -5,6 +18,7 @@ export interface InventoryResponse {
   total_files: number
   total_size_mb: number
   counts_by_format: Record<string, number>
+  files: DatasetFileRecord[]
 }
 
 export interface DashboardSummary {
@@ -74,9 +88,29 @@ export interface DemoStatusResponse {
 export interface ExtractionDocSummary {
   document_id: string
   file_name: string
+  relative_path: string
   status: string
   records_extracted: number
+  tables_extracted: number
+  engineering_candidates_extracted: number
+  formula_errors_detected: number
+  warnings: string[]
+  error_message: string | null
   extracted_at_utc: string
+}
+
+export interface DocumentPreviewSample {
+  reference: string
+  content_type: string
+  status: string
+  content: unknown
+}
+
+export interface DocumentPreviewResponse {
+  document_id: string
+  file_name: string
+  status: string
+  samples: DocumentPreviewSample[]
 }
 
 export interface ExportMetadata {
@@ -138,4 +172,20 @@ export async function triggerValidationRun(): Promise<{ run_id: string; total_fi
 
 export async function triggerPdfReport(): Promise<ExportMetadata> {
   return fetchJson('/api/v1/reports/pdf', { method: 'POST' })
+}
+
+export async function fetchDocumentPreview(
+  relativePath: string
+): Promise<DocumentPreviewResponse> {
+  return fetchJson(
+    `/api/v1/extraction/preview?relative_path=${encodeURIComponent(relativePath)}&limit=5`
+  )
+}
+
+export async function reprocessDocument(relativePath: string): Promise<void> {
+  await fetchJson('/api/v1/extraction/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ relative_paths: [relativePath], force: true }),
+  })
 }

@@ -26,6 +26,7 @@ const TAB_LABELS: Record<NavTabId, string> = {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<NavTabId>('overview')
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [data, setData] = useState<OverviewDataBundle | null>(null)
   const [loading, setLoading] = useState(true)
@@ -50,7 +51,12 @@ export function App() {
 
   return (
     <div className="min-h-screen flex bg-[#0A0B0D] text-[#F4F4F5]">
-      <Sidebar activeTab={activeTab} onSelectTab={setActiveTab} />
+      <Sidebar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
+      />
 
       <div className="flex-1 min-w-0 flex flex-col">
         <Header
@@ -58,6 +64,7 @@ export function App() {
           activeTabLabel={TAB_LABELS[activeTab]}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
+          onOpenMobileMenu={() => setMobileNavOpen(true)}
         />
 
         <main className="flex-1 overflow-y-auto">

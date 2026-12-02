@@ -9,7 +9,9 @@ import {
   FolderKanban,
   Home,
   Settings,
+  X,
 } from 'lucide-react'
+import { useEffect } from 'react'
 
 export type NavTabId =
   | 'overview'
@@ -46,9 +48,30 @@ const SECONDARY_NAV: NavItem[] = [
 interface SidebarProps {
   activeTab: NavTabId
   onSelectTab: (tab: NavTabId) => void
+  mobileOpen?: boolean
+  onCloseMobile?: () => void
 }
 
-export function Sidebar({ activeTab, onSelectTab }: SidebarProps) {
+export function Sidebar({
+  activeTab,
+  onSelectTab,
+  mobileOpen = false,
+  onCloseMobile,
+}: SidebarProps) {
+  useEffect(() => {
+    if (!mobileOpen) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [mobileOpen])
+
+  const handleSelect = (id: NavTabId) => {
+    onSelectTab(id)
+    onCloseMobile?.()
+  }
+
   const renderItem = (item: NavItem) => {
     const Icon = item.icon
     const isActive = activeTab === item.id
@@ -56,7 +79,7 @@ export function Sidebar({ activeTab, onSelectTab }: SidebarProps) {
       <button
         key={item.id}
         type="button"
-        onClick={() => onSelectTab(item.id)}
+        onClick={() => handleSelect(item.id)}
         className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
           isActive
             ? 'bg-[#1B1D22] text-[#F4F4F5] border border-white/[0.06]'
@@ -69,17 +92,29 @@ export function Sidebar({ activeTab, onSelectTab }: SidebarProps) {
     )
   }
 
-  return (
+  const sidebarContent = (
     <aside className="w-[220px] shrink-0 bg-[#0B0C0E] border-r border-white/[0.07] flex flex-col justify-between min-h-screen select-none">
       <div>
         {/* Brand Header */}
-        <div className="px-4 pt-5 pb-4">
-          <div className="text-[15px] font-semibold tracking-tight text-[#F4F4F5]">
-            Vistaar
+        <div className="px-4 pt-5 pb-4 flex items-center justify-between">
+          <div>
+            <div className="text-[15px] font-semibold tracking-tight text-[#F4F4F5]">
+              Vistaar
+            </div>
+            <div className="text-[11px] text-[#6B7280] mt-0.5">
+              NHAI DPR Workbench
+            </div>
           </div>
-          <div className="text-[11px] text-[#6B7280] mt-0.5">
-            NHAI DPR Workbench
-          </div>
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Close navigation menu"
+              className="lg:hidden p-2 rounded-md text-[#8A8F98] hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Main Nav */}
@@ -115,5 +150,21 @@ export function Sidebar({ activeTab, onSelectTab }: SidebarProps) {
         </div>
       </div>
     </aside>
+  )
+
+  return (
+    <>
+      <div className="hidden lg:flex">{sidebarContent}</div>
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-black/70"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 flex">{sidebarContent}</div>
+        </div>
+      )}
+    </>
   )
 }

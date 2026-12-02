@@ -175,11 +175,13 @@ export async function triggerPdfReport(): Promise<ExportMetadata> {
 }
 
 export async function fetchDocumentPreview(
-  relativePath: string
+  relativePath: string,
+  documentId?: string
 ): Promise<DocumentPreviewResponse> {
-  return fetchJson(
-    `/api/v1/extraction/preview?relative_path=${encodeURIComponent(relativePath)}&limit=5`
-  )
+  const qs = documentId
+    ? `document_id=${encodeURIComponent(documentId)}&limit=5`
+    : `relative_path=${encodeURIComponent(relativePath)}&limit=5`
+  return fetchJson(`/api/v1/extraction/preview?${qs}`)
 }
 
 export async function reprocessDocument(relativePath: string): Promise<void> {

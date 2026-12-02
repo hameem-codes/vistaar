@@ -71,12 +71,15 @@ def get_extraction_status(
 
 @router.get("/preview", summary="Preview first extracted records for a document")
 def get_document_preview(
-    relative_path: str = Query(..., description="Relative path of the document inside Datasets/"),
+    document_id: str | None = Query(default=None, description="Deterministic document ID from extraction manifest"),
+    relative_path: str | None = Query(default=None, description="Relative path of the document inside Datasets/"),
     limit: int = Query(default=5, ge=1, le=20),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, object]:
     """Return a lightweight preview from processed_data/documents/<doc_id>.jsonl."""
-    doc_id = compute_document_id(relative_path)
+    if not document_id and not relative_path:
+        raise HTTPException(status_code=400, detail="Provide either document_id or relative_path.")
+    doc_id = document_id or compute_document_id(relative_path or "")
     manifest = load_manifest(settings.resolved_processed_data_dir)
     summary = manifest.get(doc_id)
     if summary is None or not summary.output_jsonl_path:

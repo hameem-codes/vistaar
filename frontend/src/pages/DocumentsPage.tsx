@@ -204,11 +204,18 @@ export function DocumentsPage({ data, loading, error, onRefresh }: DocumentsPage
       setPreviewData(null)
       return
     }
+    const supportedPreviewFormats = new Set(['pdf', 'xlsx', 'pptx', 'kmz'])
+    if (!supportedPreviewFormats.has(selectedItem.file.format)) {
+      setPreviewData(null)
+      setPreviewLoading(false)
+      setPreviewError(`Preview format '.${selectedItem.file.format}' is not supported.`)
+      return
+    }
     let cancelled = false
     setPreviewLoading(true)
     setPreviewError(null)
     setPreviewSampleIdx(0)
-    fetchDocumentPreview(selectedItem.file.relative_path)
+    fetchDocumentPreview(selectedItem.file.relative_path, selectedItem.ext?.document_id)
       .then((res) => {
         if (!cancelled) setPreviewData(res)
       })
@@ -691,9 +698,9 @@ export function DocumentsPage({ data, loading, error, onRefresh }: DocumentsPage
         /* Uploads Tab */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <section className="lg:col-span-7 rounded-xl bg-[#111317] border border-white/[0.08] p-6">
-            <h2 className="text-[15px] font-semibold text-[#F4F4F5] mb-1">Upload DPR Files</h2>
+            <h2 className="text-[15px] font-semibold text-[#F4F4F5] mb-1">Upload DPR Files (Session-Staged Only)</h2>
             <p className="text-[12px] text-[#8A8F98] mb-4">
-              Supported formats: <span className="text-[#D1D5DB]">PDF, XLSX, PPTX, KMZ</span>. Source files in <code className="text-[#D1D5DB]">Datasets/</code> remain read-only.
+              Supported formats: <span className="text-[#D1D5DB]">PDF, XLSX, PPTX, KMZ</span>. Files added here are <span className="text-[#E4E4E7] font-medium">session-staged only</span> and are not permanently uploaded to the server; <code className="text-[#D1D5DB]">Datasets/</code> remains read-only.
             </p>
 
             <label

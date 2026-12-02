@@ -165,8 +165,8 @@ export function DecisionPanel({
       <button
         type="button"
         onClick={handleSubmit}
-        disabled={isSubmitting}
-        className="mt-3 w-full rounded-lg bg-[#E4F222] px-4 py-2 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:opacity-50"
+        disabled={!selectedDecision || isSubmitting}
+        className="mt-3 w-full rounded-lg bg-[#E4F222] px-4 py-2 text-xs font-semibold text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
       >
         Confirm Decision
       </button>

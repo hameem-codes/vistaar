@@ -18,17 +18,32 @@ export function ManualCorrectionPanel({
   const [structureType, setStructureType] = useState(finding.structureType)
   const [span, setSpan] = useState(finding.span)
   const [remarks, setRemarks] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [savedNotice, setSavedNotice] = useState(false)
 
   useEffect(() => {
     setStructureType(finding.structureType)
     setSpan(finding.span)
     setRemarks('')
+    setError(null)
+    setSavedNotice(false)
   }, [finding])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    onSaveCorrection({ structureType, span, remarks })
+    if (!structureType.trim() || !span.trim()) {
+      setError('Structure Type and Span are required.')
+      setSavedNotice(false)
+      return
+    }
+    setError(null)
+    onSaveCorrection({
+      structureType: structureType.trim(),
+      span: span.trim(),
+      remarks: remarks.trim(),
+    })
     setRemarks('')
+    setSavedNotice(true)
   }
 
   return (
@@ -78,6 +93,17 @@ export function ManualCorrectionPanel({
             className="w-full h-8 px-2.5 rounded-lg bg-[#0B0C0E] border border-white/[0.08] text-[12px] text-[#E4E4E7] placeholder:text-[#6B7280] focus:outline-none focus:border-white/[0.2]"
           />
         </div>
+
+        {error && (
+          <p className="text-[11px] text-rose-400" role="alert">
+            {error}
+          </p>
+        )}
+        {savedNotice && (
+          <p className="text-[11px] text-emerald-400">
+            Saved to local session state.
+          </p>
+        )}
 
         <button
           type="submit"

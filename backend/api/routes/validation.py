@@ -30,6 +30,17 @@ def list_validation_rules() -> list[RuleMetadata]:
     return [r.metadata for r in build_default_registry().list_rules()]
 
 
+@router.get("/latest", response_model=ValidationRunReport | None, summary="Get latest cached validation run report")
+def get_latest_validation_report(
+    settings: Settings = Depends(get_settings),
+) -> ValidationRunReport | None:
+    """Return the latest persisted validation_report.json without re-running rules."""
+    report_path = settings.resolved_processed_data_dir / "validation" / "validation_report.json"
+    if not report_path.exists():
+        return None
+    return ValidationRunReport.model_validate_json(report_path.read_text(encoding="utf-8"))
+
+
 @router.post("/run", response_model=ValidationRunReport, summary="Run deterministic validation rules")
 def trigger_validation_run(
     request: ValidationRunRequest,

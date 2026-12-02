@@ -5,6 +5,7 @@ import { NavTabId, Sidebar } from './components/Sidebar'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { ExtractionPage } from './pages/ExtractionPage'
 import { OverviewPage } from './pages/OverviewPage'
+import { ValidationPage } from './pages/ValidationPage'
 
 const TAB_LABELS: Record<NavTabId, string> = {
   overview: 'Overview',
@@ -73,6 +74,8 @@ export function App() {
             />
           ) : activeTab === 'extraction' ? (
             <ExtractionPage data={data} onRefresh={refresh} />
+          ) : activeTab === 'validation' ? (
+            <ValidationPage data={data} onRefresh={refresh} />
           ) : (
             <div className="px-7 py-10 max-w-[900px]">
               <div className="rounded-xl bg-[#111317] border border-white/[0.08] p-6">

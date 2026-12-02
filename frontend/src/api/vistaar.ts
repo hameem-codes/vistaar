@@ -70,8 +70,43 @@ export interface FindingsListResponse {
 export interface RuleMetadata {
   rule_id: string
   rule_name: string
+  description: string
   severity: string
+  required_inputs: string[]
+  applicable_scope: string
+  evidence_requirements: string[]
   rule_version: string
+}
+
+export interface RuleExecutionSummary {
+  rule_id: string
+  rule_name: string
+  rule_version: string
+  severity: string
+  applicable_scope: string
+  status: 'executed' | 'skipped'
+  skip_reason: string | null
+  findings_count: number
+  confirmed_count: number
+  unverified_count: number
+  findings_with_evidence_count: number
+}
+
+export interface ValidationRunReport {
+  run_id: string
+  executed_at_utc: string
+  total_rules: number
+  executed_rules: number
+  skipped_rules: number
+  total_findings: number
+  confirmed_findings: number
+  unverified_findings: number
+  evidence_coverage_pct: number
+  rule_summaries: RuleExecutionSummary[]
+}
+
+export async function fetchLatestValidation(): Promise<ValidationRunReport | null> {
+  return fetchJson('/api/v1/validation/latest')
 }
 
 export interface DemoStatusResponse {

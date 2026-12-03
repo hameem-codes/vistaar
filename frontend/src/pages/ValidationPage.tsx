@@ -95,10 +95,9 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
         }
       })
       .catch((err) => {
+        console.error('[ValidationPage] Failed to load latest validation report:', err)
         setLatestReport(null)
-        setBanner(
-          `Could not load /api/v1/validation/latest (${err instanceof Error ? err.message : String(err)}). Restart uvicorn on port 8000 if recently updated.`
-        )
+        setBanner('Unable to load the latest validation report. Please check your connection and try again.')
       })
   }, [data])
 
@@ -163,8 +162,9 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
   const progressPct = totalRules > 0 ? Math.round((executedRules / totalRules) * 100) : 0
 
   const handleRunValidation = async () => {
+    if (running) return
     setRunning(true)
-    setBanner(null)
+    setBanner('Running validation checks across registered rules...')
     try {
       const res = await triggerValidationRun()
       await onRefresh()
@@ -174,10 +174,15 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
         setRunHistory((prev) =>
           prev.some((r) => r.run_id === rep.run_id) ? prev : [rep, ...prev]
         )
+        setBanner(
+          `Validation completed: ${rep.executed_rules} executed, ${rep.skipped_rules} skipped, ${rep.total_findings} findings.`
+        )
+      } else {
+        setBanner(`Validation run ${res.run_id} completed (${res.total_findings} findings).`)
       }
-      setBanner(`Validation run ${res.run_id} completed (${res.total_findings} findings).`)
     } catch (err) {
-      setBanner(`Validation failed: ${err instanceof Error ? err.message : String(err)}`)
+      console.error('[ValidationPage] Validation run failed:', err)
+      setBanner('Validation run could not be completed. Please try again.')
     } finally {
       setRunning(false)
     }
@@ -284,7 +289,7 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
                 </div>
               </div>
               <div className="lg:col-span-3">
-                <div className="text-[11px] text-[#8A8F98]">Validation Progress</div>
+                <div className="text-[11px] text-[#8A8F98]">Completeness</div>
                 <div className="mt-1 flex items-center gap-3">
                   <span className="text-[20px] font-semibold text-[#F4F4F5] tabular-nums">
                     {progressPct}%
@@ -394,9 +399,9 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
                           <td className="py-3 pr-2 font-mono text-[#D1D5DB] whitespace-nowrap">
                             {rule.rule_id}
                           </td>
-                          <td className="py-3 px-2">
+                          <td className="py-3.5 px-2">
                             <div className="text-[#F4F4F5] font-medium">{rule.rule_name}</div>
-                            <div className="text-[11px] text-[#6B7280] line-clamp-1">
+                            <div className="text-[11.5px] text-[#8A8F98] line-clamp-1 mt-0.5">
                               {rule.description}
                             </div>
                           </td>
@@ -463,6 +468,18 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <span className="text-[#6B7280]">Severity</span>
+                        <span className="text-[#D1D5DB] capitalize">{selectedRule.severity}</span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6B7280]">Standard</span>
+                        <span className="text-[#D1D5DB] text-right">
+                          {selectedRule.rule_id.startsWith('IRC')
+                            ? 'IRC:SP:84-2019'
+                            : 'NHAI DPR / IRC Guidelines'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <span className="text-[#6B7280]">Reference</span>
                         <span className="text-[#D1D5DB] text-right">
                           {selectedRule.rule_id === 'IRC001'
@@ -490,13 +507,17 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
                             : selectedRuleSummary?.findings_count ?? 0}
                         </span>
                       </div>
-                      {selectedRuleSummary?.skip_reason && (
+                      {selectedRuleSummary?.status === 'skipped' && (
                         <div className="rounded bg-[#0B0C0E] border border-white/[0.06] p-2.5 text-[11.5px] text-[#9CA3AF]">
-                          Skip reason: {selectedRuleSummary.skip_reason}
+                          Skipped: {selectedRuleSummary.skip_reason || 'Required input data was not available for this run.'}
                         </div>
                       )}
                     </div>
                   </>
+                ) : rules.length === 0 ? (
+                  <p className="text-[12px] text-[#8A8F98]">
+                    Rule metadata is currently unavailable.
+                  </p>
                 ) : (
                   <p className="text-[12px] text-[#6B7280]">Select a rule to inspect details.</p>
                 )}

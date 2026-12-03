@@ -1,0 +1,2 @@
+rule_id,status,skip_reason,required_evidence
+BQ003,skipped,No reliable 1-to-1 BOQ-to-Schedule quantity mapping established,Normalized BOQ-to-Schedule item crosswalk

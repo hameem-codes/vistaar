@@ -42,3 +42,7 @@ Thumbs.db
 # Frontend build & dependencies
 frontend/node_modules/
 frontend/dist/
+*.tsbuildinfo
+
+# Browser automation artifacts
+.playwright-mcp/

@@ -1,0 +1,14 @@
+area,requirement,status,integration_mode,notes
+Backend,15-file NH-753B extraction (PDF/XLSX/PPTX/KMZ),Complete,Real backend,183124 records; 1373 genuine source Excel formula errors
+Backend,Normalization & deterministic structure matching,Complete,Real backend,Preserves chainage_system and road_context
+Backend,10-rule validation engine,Complete,Real backend,BQ001 & BQ002 false positives fixed; BQ003 skipped; XD001 retains 148+990 ambiguity
+Backend,SQLite Review Workbench & audit persistence,Complete,Real backend,Accept/Reject/Investigate + manual corrections + audit trail
+Frontend,Overview,Complete,Real backend,Dashboard summary + Run Validation + Quick Actions navigation
+Frontend,Documents,Complete,Real backend,Inventory + PDF/XLSX/PPTX/KMZ preview + Reprocess; session-staged uploads
+Frontend,Extraction,Complete,Real backend,Summary + Text/Tables/Chainage/Structures/BOQ + Errors/Ambiguous + filter + export
+Frontend,Validation,Complete,Real backend,GET /validation/latest + Run Validation + Rule Catalogue + History
+Frontend,Findings,Complete,Real backend,GET /workbench/findings + filters + Export Report (PDF)
+Frontend,Review Workbench,Complete,Real backend,Wired to /workbench/findings/* (review, evidence, audit, correct)
+Frontend,Reports,Partial,Real backend + local history,PDF via backend; JSON/CSV client-side; session download history
+Frontend,Settings,Partial,Frontend local state,Demo mode & role preview; honest Not connected System Health
+Frontend,Projects,Demo-only,Isolated demo adapter,12 demo projects + Create Project modal (no backend CRUD)

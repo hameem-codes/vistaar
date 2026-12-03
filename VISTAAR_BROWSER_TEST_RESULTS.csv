@@ -1,0 +1,6 @@
+viewport,page,horizontal_overflow,h1_rendered,result
+1920x1080,All 9 tabs,false,Yes,PASS
+1600x900,All 9 tabs,false,Yes,PASS
+1366x768,All 9 tabs,false,Yes,PASS
+375x812,All 9 tabs (via mobile drawer),false,Yes,PASS
+1600x900,Critical Workflow (Findings -> Review Workbench -> Reports),false,Yes,PASS

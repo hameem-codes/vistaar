@@ -1,0 +1,2 @@
+error_category,count,severity,notes
+formula_error,1373,medium,Excel/PDF formula evaluation or unparsed cell errors recorded during extraction

@@ -59,6 +59,17 @@ def _findings_table_html(details: list, section_title: str, empty_msg: str) -> s
     )
 
 
+def _severity_label(sev: str) -> str:
+    s = sev.lower()
+    if s == "critical":
+        return "Critical"
+    if s == "high":
+        return "Major"
+    if s == "medium":
+        return "Minor"
+    return "Advisory"
+
+
 def generate_pdf_report(snapshot: ReportSnapshot, output_dir: Path) -> ExportMetadata:
     """Render a multi-page PDF DPR validation report and return ExportMetadata."""
     out_dir = output_dir.resolve()
@@ -80,6 +91,16 @@ def generate_pdf_report(snapshot: ReportSnapshot, output_dir: Path) -> ExportMet
         f"<tr><td><b>{_esc(s.rule_id)}</b></td><td>{_esc(s.rule_name)}</td><td>{_esc(s.skip_reason)}</td></tr>"
         for s in skipped
     ) or "<tr><td colspan='3'>No skipped validation checks.</td></tr>"
+
+    rule_rows = "".join(
+        f"<tr><td><b>{_esc(rs.rule_id)}</b></td><td>{_esc(rs.rule_name)}</td>"
+        f"<td>{_esc(_severity_label(rs.severity.value))}</td>"
+        f"<td>{_esc(rs.standard_reference or 'NHAI DPR')}</td>"
+        f"<td>{_esc(rs.clause_number or '—')}</td>"
+        f"<td>{_esc(rs.standards_verification_status)}</td>"
+        f"<td>{_esc(rs.status)}</td><td>{rs.findings_count}</td></tr>"
+        for rs in snapshot.rule_summaries
+    ) or "<tr><td colspan='8'>No rule execution summaries available.</td></tr>"
 
     demo_banner = (
         f"<p class='banner'><b>CACHED DEMO MODE ACTIVE</b> — Cached Validation Run: {_esc(run_id)} | "
@@ -118,6 +139,9 @@ def generate_pdf_report(snapshot: ReportSnapshot, output_dir: Path) -> ExportMet
 
       <h2>Severity Distribution</h2>
       <table><thead><tr><th>Severity</th><th>Count</th></tr></thead><tbody>{sev_rows}</tbody></table>
+
+      <h2>Rule Execution &amp; Standards Verification Summary</h2>
+      <table><thead><tr><th>Rule ID</th><th>Rule Name</th><th>Severity</th><th>Standard</th><th>Clause</th><th>Verification Status</th><th>Execution</th><th>Findings</th></tr></thead><tbody>{rule_rows}</tbody></table>
 
       <h2>Skipped Validation Checks</h2>
       <table><thead><tr><th>Rule ID</th><th>Rule Name</th><th>Skip Reason</th></tr></thead><tbody>{skipped_rows}</tbody></table>

@@ -128,6 +128,37 @@ def generate_excel_export(snapshot: ReportSnapshot, output_dir: Path) -> ExportM
         if rs.status == "skipped":
             ws_skip.append([rs.rule_id, rs.rule_name, rs.rule_version, rs.severity.value, rs.applicable_scope, rs.skip_reason or ""])
 
+    # 5b. Rule Summary (all rules including 0-finding rules and provisional standards metadata)
+    sev_map = {"critical": "Critical", "high": "Major", "medium": "Minor", "low": "Advisory", "info": "Advisory"}
+    ws_rules = wb.create_sheet("Rule Summary")
+    ws_rules.append([
+        "Rule ID",
+        "Rule Name",
+        "Rule Version",
+        "Severity",
+        "Standard Reference",
+        "Clause Number",
+        "Verification Status",
+        "Execution Status",
+        "Findings Count",
+        "Skip Reason",
+    ])
+    for cell in ws_rules[1]:
+        cell.font = Font(bold=True)
+    for rs in snapshot.rule_summaries:
+        ws_rules.append([
+            rs.rule_id,
+            rs.rule_name,
+            rs.rule_version,
+            sev_map.get(rs.severity.value.lower(), rs.severity.value),
+            rs.standard_reference or "",
+            rs.clause_number or "",
+            rs.standards_verification_status,
+            rs.status,
+            rs.findings_count,
+            rs.skip_reason or "",
+        ])
+
     # 6. Officer Decisions
     ws_dec = wb.create_sheet("Officer Decisions")
     ws_dec.append(["Finding ID", "Rule ID", "Verification Status", "Officer Decision", "Reviewer", "Reason / Remarks", "Updated At (UTC)", "Correction Count"])

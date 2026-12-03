@@ -141,6 +141,9 @@ def run_validation_engine(
                 confirmed_count=confirmed_c,
                 unverified_count=unverified_c,
                 findings_with_evidence_count=with_ev_c,
+                standard_reference=rule.metadata.standard_reference,
+                clause_number=rule.metadata.clause_number,
+                standards_verification_status=rule.metadata.standards_verification_status,
             )
         )
         all_findings.extend(res.findings)

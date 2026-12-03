@@ -13,7 +13,9 @@
 | `BQ002` | Duplicate BOQ Items | `medium` | Intra-sheet `(file_name, section_name)` | Executed — `64` `unverified` (measurement height-band rows) |
 | `BQ003` | BOQ Quantity vs Schedule | `medium` | Unambiguously mapped BOQ-to-schedule | **Skipped** (RECAP uses lump sums without 1:1 structure counts) |
 | `CP001` | Missing Schedule / Drawing Refs | `medium` | Manifest categories + TCS reconciliation | Executed — `0` findings |
-| `IRC001` | `IRC:SP:84-2019` Underpass Clearance | `critical` | Proposed `VUP >= 20m`, `LVUP >= 12m`, `SVUP >= 7m` (`Schedule D p.2` & `Schedule B p.7`) | Executed — `0` findings |
+| `IRC001` | `IRC:SP:84-2019` Underpass Clearance | `Major` | `Provisional / Unverified` (Clause: Not independently verified) — Proposed `VUP >= 20m`, `LVUP >= 12m`, `SVUP >= 7m` from DPR `Schedule D p.2` & `Schedule B p.7 Table 1` | Executed — `0` findings |
+
+> **IRC001 Provisional Verification Note:** The thresholds (`VUP >= 20 m`, `LVUP >= 12 m`, `SVUP >= 7 m`) are retained from DPR source references (`Schedule D p.2` and `Schedule B p.7 Table 1`). The applicable `IRC:SP:84-2019` clause number and thresholds have **not** been independently verified against the standalone IRC standard document, so `IRC001` is marked **Provisional / Unverified** (`Major` severity) and does not assert independent standards compliance.
 
 ---
 

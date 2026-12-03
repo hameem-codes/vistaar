@@ -34,6 +34,7 @@ class AuditExportPackage(BaseModel):
     exported_at_utc: datetime
     validation_run_id: str | None = None
     dashboard_summary: DashboardSummary
+    rule_summaries: list[RuleExecutionSummary] = Field(default_factory=list)
     findings_decisions: list[FindingDetailResponse] = Field(default_factory=list)
     manual_corrections: list[ManualCorrectionRecord] = Field(default_factory=list)
     audit_history: list[AuditEntry] = Field(default_factory=list)

@@ -49,7 +49,7 @@ class RuleMetadata(BaseModel):
     rule_version: str = "1.0.0"
     standard_reference: str | None = None
     clause_number: str | None = None
-    standards_verification_status: str = "Verified"
+    standards_verification_status: str = "Not recorded"
 
 
 class ValidationFinding(BaseModel):
@@ -83,6 +83,9 @@ class RuleExecutionSummary(BaseModel):
     confirmed_count: int = 0
     unverified_count: int = 0
     findings_with_evidence_count: int = 0
+    standard_reference: str | None = None
+    clause_number: str | None = None
+    standards_verification_status: str = "Not recorded"
 
 
 class ValidationRunReport(BaseModel):

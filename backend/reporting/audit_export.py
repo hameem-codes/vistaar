@@ -22,6 +22,7 @@ def generate_audit_export(snapshot: ReportSnapshot, output_dir: Path) -> tuple[A
         exported_at_utc=now_utc,
         validation_run_id=run_id,
         dashboard_summary=snapshot.dashboard,
+        rule_summaries=snapshot.rule_summaries,
         findings_decisions=snapshot.findings,
         manual_corrections=snapshot.corrections,
         audit_history=snapshot.audit_history,

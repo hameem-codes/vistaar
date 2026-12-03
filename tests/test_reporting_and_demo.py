@@ -54,6 +54,7 @@ def test_pdf_excel_and_audit_exports(tmp_path: Path) -> None:
             "Confirmed Findings",
             "Unverified Findings",
             "Skipped Checks",
+            "Rule Summary",
             "Officer Decisions",
             "Audit History",
         ]

@@ -14,7 +14,45 @@ from backend.validation.models import (
     VerificationStatus,
 )
 
-_IGNORED_DESCRIPTIONS = {"description", "total", "grand total", "sub total", "sr. no.", "particulars"}
+_IGNORED_DESCRIPTIONS = {
+    "description",
+    "total",
+    "grand total",
+    "sub total",
+    "sr. no.",
+    "sr no",
+    "particulars",
+    "item",
+    "unit",
+    "quantity",
+    "qty",
+    "rate",
+    "amount",
+}
+
+
+def _is_column_index_sequence(qty: float, rate: float, amount: float) -> bool:
+    """Detect spreadsheet column-index rows such as (3, 4, 5) or (4, 5, 6)."""
+    if qty != int(qty) or rate != int(rate) or amount != int(amount):
+        return False
+    q, r, a = int(qty), int(rate), int(amount)
+    return 1 <= q <= 20 and r == q + 1 and a == r + 1
+
+
+def _is_valid_boq_arithmetic_candidate(item: object) -> bool:
+    desc = " ".join(str(getattr(item, "item_description", "")).lower().split())
+    if not desc or desc in _IGNORED_DESCRIPTIONS or desc.replace(".", "").isdigit():
+        return False
+    qty = getattr(item, "quantity", None)
+    rate = getattr(item, "rate", None)
+    amount = getattr(item, "amount", None)
+    if qty is None or rate is None or amount is None:
+        return False
+    if qty <= 0 or rate < 0 or amount < 0:
+        return False
+    if _is_column_index_sequence(qty, rate, amount):
+        return False
+    return True
 
 
 class Bq001QuantityRateArithmeticRule(ValidationRule):
@@ -32,10 +70,7 @@ class Bq001QuantityRateArithmeticRule(ValidationRule):
     )
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
-        eligible = [
-            b for b in context.boq_items
-            if b.quantity is not None and b.rate is not None and b.amount is not None
-        ]
+        eligible = [b for b in context.boq_items if _is_valid_boq_arithmetic_candidate(b)]
         if not eligible:
             return RuleExecutionResult(
                 status="skipped",

@@ -123,19 +123,23 @@ class Bq002DuplicateBoqItemsRule(ValidationRule):
         if not context.boq_items:
             return RuleExecutionResult(status="skipped", skip_reason="No normalized BOQ items available.")
 
-        grouped: dict[tuple[str, str, str, str, float | None, float | None], list] = defaultdict(list)
+        grouped: dict[
+            tuple[str, str, str, str, str, float | None, float | None, float | None],
+            list,
+        ] = defaultdict(list)
         for item in context.boq_items:
             desc_norm = " ".join(item.item_description.lower().split())
             if desc_norm in _IGNORED_DESCRIPTIONS or len(desc_norm) < 4:
                 continue
             fname = item.source_refs[0].file_name if item.source_refs else "unknown"
             sec = item.section_name or "unspecified"
+            item_code = (getattr(item, "item_code", None) or "").lower().strip()
             unit = (item.unit or "").lower().strip()
-            key = (fname, sec, desc_norm, unit, item.rate, item.amount)
+            key = (fname, sec, item_code, desc_norm, unit, item.quantity, item.rate, item.amount)
             grouped[key].append(item)
 
         findings: list[ValidationFinding] = []
-        for (fname, sec, desc_norm, _unit, rate, amount), items in grouped.items():
+        for (fname, sec, _item_code, desc_norm, _unit, _qty, rate, amount), items in grouped.items():
             if len(items) > 1:
                 refs = [r for it in items for r in it.source_refs]
                 findings.append(

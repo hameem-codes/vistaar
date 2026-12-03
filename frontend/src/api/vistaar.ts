@@ -160,12 +160,58 @@ export interface ExportMetadata {
   validation_run_id: string | null
 }
 
+let _activeProjectId: string | null = null
+let _projectGeneration = 0
+let _projectAbortController: AbortController | null = null
+
+export function getActiveProjectId(): string | null {
+  return _activeProjectId
+}
+
+export function getProjectGeneration(): number {
+  return _projectGeneration
+}
+
+export function setActiveProjectId(projectId: string | null): void {
+  if (_activeProjectId !== projectId) {
+    _projectGeneration += 1
+    _projectAbortController?.abort()
+    _projectAbortController = new AbortController()
+  }
+  _activeProjectId = projectId
+}
+
+export function withActiveProject(url: string): string {
+  if (!_activeProjectId) return url
+  if (
+    !url.startsWith('/api/v1/') ||
+    url.startsWith('/api/v1/projects') ||
+    url.startsWith('/api/v1/health') ||
+    url.startsWith('/api/v1/demo')
+  ) {
+    return url
+  }
+  if (url.includes('project_id=')) return url
+  const sep = url.includes('?') ? '&' : '?'
+  return `${url}${sep}project_id=${encodeURIComponent(_activeProjectId)}`
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const scopedUrl = withActiveProject(url)
+  const isScoped = scopedUrl !== url || (_activeProjectId !== null && url.includes('project_id='))
+  const reqGen = _projectGeneration
+  const signal = init?.signal ?? (isScoped ? _projectAbortController?.signal : undefined)
   let res: Response
   try {
-    res = await fetch(url, init)
-  } catch {
+    res = await fetch(scopedUrl, { ...init, signal })
+  } catch (err) {
+    if ((err instanceof DOMException && err.name === 'AbortError') || (isScoped && reqGen !== _projectGeneration)) {
+      throw new DOMException('Request superseded by project switch', 'AbortError')
+    }
     throw new Error('Unable to reach the Vistaar backend service.')
+  }
+  if (isScoped && reqGen !== _projectGeneration) {
+    throw new DOMException('Request superseded by project switch', 'AbortError')
   }
   if (!res.ok) {
     if (res.status >= 500) {
@@ -211,6 +257,31 @@ export async function triggerValidationRun(): Promise<{ run_id: string; total_fi
 
 export async function triggerPdfReport(): Promise<ExportMetadata> {
   return fetchJson('/api/v1/reports/pdf', { method: 'POST' })
+}
+
+export async function triggerExcelReport(): Promise<ExportMetadata> {
+  return fetchJson('/api/v1/reports/excel', { method: 'POST' })
+}
+
+export async function triggerAuditReport(): Promise<ExportMetadata> {
+  return fetchJson('/api/v1/reports/audit', { method: 'POST' })
+}
+
+export async function downloadReportFile(filename: string): Promise<void> {
+  const url = withActiveProject(`/api/v1/reports/download/${encodeURIComponent(filename)}`)
+  const res = await fetch(url)
+  if (!res.ok) {
+    throw new Error(`Download failed (status ${res.status}).`)
+  }
+  const blob = await res.blob()
+  const objectUrl = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = objectUrl
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(objectUrl)
 }
 
 export async function fetchDocumentPreview(
@@ -402,4 +473,301 @@ export interface SystemHealthResponse {
 
 export async function fetchSystemHealth(): Promise<SystemHealthResponse> {
   return fetchJson('/health')
+}
+
+export interface FormulaErrorGroupSummary {
+  group_id: string
+  group_type: string
+  group_size: number
+  root_candidate_count: number
+  dependency_member_count: number
+  workbooks: string[]
+  worksheets: string[]
+  error_types: string[]
+  confidence_label: string
+  evidence_summary: string
+  limitations: string
+  has_cycles: boolean
+  review_status?: string
+}
+
+export interface RootCandidate {
+  workbook: string
+  worksheet: string
+  cell: string
+  formula: string
+  cached_value: string
+  original_classification: string
+  candidate_reason: string
+}
+
+export interface DependencyMember {
+  workbook: string
+  worksheet: string
+  cell: string
+  formula: string
+  cached_value: string
+  original_classification: string
+  upstream_error_cells: string[]
+  dependency_type: string
+}
+
+export interface DependencyEdge {
+  source_cell: string
+  target_cell: string
+  dependency_type: string
+  relationship_description: string
+  runtime_propagation_verified: false
+}
+
+export interface FormulaErrorGroupDetail {
+  summary: FormulaErrorGroupSummary
+  root_candidates: RootCandidate[]
+  dependency_members: DependencyMember[]
+  dependency_edges: DependencyEdge[]
+  evidence_explanation: string
+  known_limitations: string
+}
+
+export interface FormulaErrorGroupsListResponse {
+  total_matching: number
+  limit: number
+  offset: number
+  items: FormulaErrorGroupSummary[]
+}
+
+export interface FormulaErrorMemberCell {
+  workbook: string
+  worksheet: string
+  cell: string
+  formula: string
+  cached_value: string
+  original_classification: string
+  role: string
+}
+
+export interface FormulaErrorMembersResponse {
+  group_id: string
+  total_members: number
+  limit: number
+  offset: number
+  items: FormulaErrorMemberCell[]
+}
+
+export interface FormulaErrorSummary {
+  total_input_records: number
+  unique_records_grouped: number
+  duplicates_removed: number
+  total_groups: number
+  total_root_candidates: number
+  total_dependency_members: number
+  total_standalone_errors: number
+  total_unresolved_records: number
+  total_cyclic_groups: number
+  largest_group_size: number
+  distribution_by_workbook: Record<string, number>
+  distribution_by_error_type: Record<string, number>
+}
+
+export interface FormulaErrorGroupFilters {
+  workbook?: string
+  worksheet?: string
+  group_type?: string
+  error_type?: string
+  confidence_label?: string
+  cell_search?: string
+  review_status?: string
+  review_decision?: string
+  limit?: number
+  offset?: number
+}
+
+export async function getFormulaErrorSummary(): Promise<FormulaErrorSummary> {
+  return fetchJson('/api/v1/formula-errors/summary')
+}
+
+export async function getFormulaErrorGroups(
+  filters: FormulaErrorGroupFilters = {}
+): Promise<FormulaErrorGroupsListResponse> {
+  const params = new URLSearchParams()
+  if (filters.workbook) params.set('workbook', filters.workbook)
+  if (filters.worksheet) params.set('worksheet', filters.worksheet)
+  if (filters.group_type) params.set('group_type', filters.group_type)
+  if (filters.error_type) params.set('error_type', filters.error_type)
+  if (filters.confidence_label) params.set('confidence_label', filters.confidence_label)
+  if (filters.cell_search) params.set('cell_search', filters.cell_search)
+  if (filters.review_status) params.set('review_status', filters.review_status)
+  if (filters.review_decision) params.set('review_decision', filters.review_decision)
+  if (filters.limit !== undefined) params.set('limit', String(filters.limit))
+  if (filters.offset !== undefined) params.set('offset', String(filters.offset))
+  const qs = params.toString()
+  return fetchJson(`/api/v1/formula-errors/groups${qs ? `?${qs}` : ''}`)
+}
+
+export async function getFormulaErrorGroup(
+  groupId: string
+): Promise<FormulaErrorGroupDetail> {
+  return fetchJson(`/api/v1/formula-errors/groups/${encodeURIComponent(groupId)}`)
+}
+
+export async function getFormulaErrorGroupMembers(
+  groupId: string,
+  pagination: { limit?: number; offset?: number } = {}
+): Promise<FormulaErrorMembersResponse> {
+  const params = new URLSearchParams()
+  if (pagination.limit !== undefined) params.set('limit', String(pagination.limit))
+  if (pagination.offset !== undefined) params.set('offset', String(pagination.offset))
+  const qs = params.toString()
+  return fetchJson(
+    `/api/v1/formula-errors/groups/${encodeURIComponent(groupId)}/members${qs ? `?${qs}` : ''}`
+  )
+}
+
+export type FormulaReviewDecision =
+  | 'confirmed_issue'
+  | 'not_an_issue'
+  | 'needs_clarification'
+  | 'deferred'
+
+export interface EvidenceSnapshotCell {
+  workbook?: string
+  worksheet?: string
+  cell?: string
+  formula?: string
+  cached_value?: string
+  original_classification?: string
+}
+
+export interface EvidenceSnapshot {
+  group_id?: string
+  group_type?: string
+  member_count?: number
+  workbooks?: string[]
+  worksheets?: string[]
+  error_types?: string[]
+  root_candidates?: EvidenceSnapshotCell[]
+  dependency_members?: EvidenceSnapshotCell[]
+  dependency_edges?: Array<Record<string, unknown>>
+  is_partial?: boolean
+}
+
+export interface FormulaGroupReviewRecord {
+  review_id: string
+  group_id: string
+  decision: FormulaReviewDecision
+  notes: string
+  reviewer: string | null
+  previous_decision: FormulaReviewDecision | null
+  created_at_utc: string
+  updated_at_utc: string
+  evidence_snapshot?: EvidenceSnapshot | null
+  evidence_changed?: boolean | null
+  evidence_diff_fields?: string[]
+}
+
+export interface FormulaGroupReviewHistoryEntry {
+  history_id: string
+  review_id: string
+  group_id: string
+  previous_decision: FormulaReviewDecision | null
+  new_decision: FormulaReviewDecision
+  notes: string
+  reviewer: string | null
+  changed_at_utc: string
+}
+
+export interface FormulaGroupReviewsResponse {
+  group_id: string
+  reviews: FormulaGroupReviewRecord[]
+  history: FormulaGroupReviewHistoryEntry[]
+}
+
+export async function getFormulaGroupReviews(
+  groupId: string
+): Promise<FormulaGroupReviewsResponse> {
+  return fetchJson(`/api/v1/formula-errors/groups/${encodeURIComponent(groupId)}/reviews`)
+}
+
+export async function createFormulaGroupReview(
+  groupId: string,
+  payload: { decision: FormulaReviewDecision; notes: string; reviewer?: string | null }
+): Promise<FormulaGroupReviewRecord> {
+  return fetchJson(`/api/v1/formula-errors/groups/${encodeURIComponent(groupId)}/reviews`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export interface FormulaErrorReviewSummary {
+  total_groups: number
+  pending_review: number
+  reviewed: number
+  by_decision: Record<FormulaReviewDecision, number>
+}
+
+export async function getFormulaErrorReviewSummary(): Promise<FormulaErrorReviewSummary> {
+  return fetchJson('/api/v1/formula-errors/reviews/summary')
+}
+
+export async function updateFormulaGroupReview(
+  reviewId: string,
+  payload: { decision: FormulaReviewDecision; notes?: string | null; reviewer?: string | null }
+): Promise<FormulaGroupReviewRecord> {
+  return fetchJson(`/api/v1/formula-errors/reviews/${encodeURIComponent(reviewId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export type RegistryProjectStatus = 'Active' | 'Completed' | 'Archived'
+
+export interface ProjectRecord {
+  project_id: string
+  project_name: string
+  dpr_identifier: string
+  description: string
+  status: RegistryProjectStatus
+  dataset_ref: string
+  created_at_utc: string
+  updated_at_utc: string
+}
+
+export interface ProjectsListResponse {
+  projects: ProjectRecord[]
+  active_project_id: string | null
+}
+
+export async function fetchProjects(): Promise<ProjectsListResponse> {
+  return fetchJson<ProjectsListResponse>('/api/v1/projects')
+}
+
+export async function createProject(payload: {
+  project_id?: string
+  project_name: string
+  dpr_identifier: string
+  description?: string
+  dataset_ref?: string
+}): Promise<ProjectRecord> {
+  return fetchJson<ProjectRecord>('/api/v1/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function selectProject(projectId: string): Promise<ProjectsListResponse> {
+  const res = await fetchJson<ProjectsListResponse>(
+    `/api/v1/projects/${encodeURIComponent(projectId)}/select`,
+    { method: 'POST' },
+  )
+  setActiveProjectId(res.active_project_id)
+  return res
+}
+
+export async function archiveProject(projectId: string): Promise<ProjectRecord> {
+  return fetchJson<ProjectRecord>(`/api/v1/projects/${encodeURIComponent(projectId)}/archive`, {
+    method: 'POST',
+  })
 }

@@ -20,10 +20,16 @@ def generate_audit_export(snapshot: ReportSnapshot, output_dir: Path) -> tuple[A
 
     package = AuditExportPackage(
         exported_at_utc=now_utc,
+        project_id=snapshot.project_id,
+        project_name=snapshot.project_name,
         validation_run_id=run_id,
         dashboard_summary=snapshot.dashboard,
+        inventory_summary=snapshot.inventory_summary,
+        extraction_summary=snapshot.extraction_summary,
         rule_summaries=snapshot.rule_summaries,
         findings_decisions=snapshot.findings,
+        formula_error_groups=snapshot.formula_error_groups,
+        formula_error_review_history=snapshot.formula_error_review_history,
         manual_corrections=snapshot.corrections,
         audit_history=snapshot.audit_history,
     )

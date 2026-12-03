@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FindingDetailResponse, FindingsListResponse, triggerPdfReport } from '../api/vistaar'
+import { FindingDetailResponse, FindingsListResponse, triggerPdfReport, withActiveProject } from '../api/vistaar'
 import { FindingDetailsPanel } from '../components/findings/FindingDetailsPanel'
 import { FindingsFilters } from '../components/findings/FindingsFilters'
 import { FindingsHeader } from '../components/findings/FindingsHeader'
@@ -71,7 +71,7 @@ export function FindingsPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch('/api/v1/workbench/findings?limit=200')
+      const res = await fetch(withActiveProject('/api/v1/workbench/findings?limit=200'))
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}: ${await res.text()}`)
       }

@@ -3,7 +3,8 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from backend.config import Settings, get_settings
+from backend.api.routes.projects import get_project_scoped_settings
+from backend.config import Settings
 from backend.validation import (
     RuleMetadata,
     ValidationRunReport,
@@ -32,7 +33,7 @@ def list_validation_rules() -> list[RuleMetadata]:
 
 @router.get("/latest", response_model=ValidationRunReport | None, summary="Get latest cached validation run report")
 def get_latest_validation_report(
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> ValidationRunReport | None:
     """Return the latest persisted validation_report.json without re-running rules."""
     report_path = settings.resolved_processed_data_dir / "validation" / "validation_report.json"
@@ -44,7 +45,7 @@ def get_latest_validation_report(
 @router.post("/run", response_model=ValidationRunReport, summary="Run deterministic validation rules")
 def trigger_validation_run(
     request: ValidationRunRequest,
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> ValidationRunReport:
     """Execute deterministic validation rules on normalized Phase 3 artifacts."""
     report = run_validation_engine(

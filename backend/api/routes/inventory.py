@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
-from backend.config import Settings, get_settings
+from backend.api.routes.projects import get_project_scoped_settings
+from backend.config import Settings
 from backend.inventory import (
     DatasetInventoryReport,
     DocumentFormat,
@@ -41,7 +42,7 @@ def get_dataset_inventory(
         default=None,
         description="Optional filter by document format (pdf, xlsx, pptx, kmz, other).",
     ),
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> DatasetInventoryReport:
     """Scan the configured Datasets directory (read-only) and return file inventory."""
     report = scan_datasets(settings.resolved_datasets_dir)
@@ -69,7 +70,7 @@ def get_dataset_inventory(
 @router.get("/file", summary="Serve a dataset or uploaded document file inline for preview")
 def get_inventory_file(
     relative_path: str = Query(..., description="Relative path inside Datasets/ or uploads/"),
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> FileResponse:
     """Serve a read-only document file for inline browser preview (e.g., PDF)."""
     target = _safe_resolve_file(relative_path, settings)
@@ -84,7 +85,7 @@ def get_inventory_file(
 
 @router.get("/uploads", summary="List uploaded documents stored separately from protected Datasets/")
 def list_uploaded_documents(
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> dict[str, object]:
     """Return uploaded documents stored in processed_data/uploads/."""
     uploads_dir = settings.resolved_processed_data_dir / "uploads"
@@ -118,7 +119,7 @@ def list_uploaded_documents(
 async def upload_document(
     request: Request,
     filename: str = Query(..., description="Original filename"),
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> dict[str, object]:
     """Store an uploaded document in processed_data/uploads/ (Datasets/ remains read-only)."""
     safe_name = Path(filename).name

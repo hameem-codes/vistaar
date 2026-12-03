@@ -193,6 +193,77 @@ def generate_excel_export(snapshot: ReportSnapshot, output_dir: Path) -> ExportM
             a.timestamp_utc.isoformat(),
         ])
 
+    # 8. Extraction & Inventory Summary
+    ws_ext = wb.create_sheet("Extraction Summary")
+    ws_ext.append(["Metric", "Value"])
+    for cell in ws_ext[1]:
+        cell.font = Font(bold=True)
+    for k, v in (snapshot.inventory_summary or {}).items():
+        ws_ext.append([f"inventory.{k}", _stringify(v)])
+    for k, v in (snapshot.extraction_summary or {}).items():
+        ws_ext.append([f"extraction.{k}", _stringify(v)])
+
+    # 9. Formula Error Groups
+    ws_feg = wb.create_sheet("Formula Error Groups")
+    ws_feg.append(["Group ID", "Group Type", "Member Count", "Workbooks", "Error Types", "Officer Decision", "Reviewer", "Notes"])
+    for cell in ws_feg[1]:
+        cell.font = Font(bold=True)
+    for fg in snapshot.formula_error_groups:
+        ws_feg.append([
+            fg.get("group_id", ""),
+            fg.get("group_type", ""),
+            fg.get("member_count", 0),
+            ", ".join(fg.get("workbooks") or []),
+            ", ".join(fg.get("error_types") or []),
+            fg.get("review_decision", "pending_review"),
+            fg.get("reviewer") or "",
+            fg.get("review_notes") or "",
+        ])
+
+    # 10. Formula Error Review Evidence
+    ws_fev = wb.create_sheet("Formula Error Review Evidence")
+    ws_fev.append(["Group ID", "Review ID", "Decision", "Evidence Changed", "Diff Fields", "Partial Snapshot", "Root Candidates", "Dependency Members", "Edges", "Updated At (UTC)"])
+    for cell in ws_fev[1]:
+        cell.font = Font(bold=True)
+    for fg in snapshot.formula_error_groups:
+        snap = fg.get("evidence_snapshot")
+        if snap is None:
+            continue
+        ws_fev.append([
+            fg.get("group_id", ""),
+            fg.get("review_id") or "",
+            fg.get("review_decision", ""),
+            "Unavailable" if fg.get("evidence_changed") is None else str(fg.get("evidence_changed")),
+            ", ".join(fg.get("evidence_diff_fields") or []),
+            str(bool(fg.get("is_partial"))),
+            len(snap.get("root_candidates") or []),
+            len(snap.get("dependency_members") or []),
+            len(snap.get("dependency_edges") or []),
+            fg.get("updated_at_utc") or "",
+        ])
+
+    # 11. Formula Error Review History
+    ws_feh = wb.create_sheet("Formula Error Review History")
+    ws_feh.append(["History ID", "Review ID", "Group ID", "Previous Decision", "New Decision", "Notes", "Reviewer", "Changed At (UTC)"])
+    for cell in ws_feh[1]:
+        cell.font = Font(bold=True)
+    for h in snapshot.formula_error_review_history:
+        ws_feh.append([
+            h.get("history_id", ""),
+            h.get("review_id", ""),
+            h.get("group_id", ""),
+            h.get("previous_decision") or "",
+            h.get("new_decision", ""),
+            h.get("notes") or "",
+            h.get("reviewer") or "",
+            h.get("changed_at_utc", ""),
+        ])
+
+    for ws in wb.worksheets:
+        if ws.title != "Executive Summary":
+            ws.freeze_panes = "A2"
+            ws.auto_filter.ref = ws.dimensions
+
     wb.save(xlsx_path)
 
     return ExportMetadata(

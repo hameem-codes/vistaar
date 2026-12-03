@@ -1,6 +1,7 @@
 """Pydantic models for PDF/Excel/Audit exports and Cached Demo Mode."""
 
 from datetime import datetime
+from typing import Any
 from pydantic import BaseModel, Field
 
 from backend.validation.models import (
@@ -32,10 +33,16 @@ class AuditExportPackage(BaseModel):
     """Read-only snapshot of review decisions, corrections, and append-only audit history."""
 
     exported_at_utc: datetime
+    project_id: str | None = None
+    project_name: str = "NH-753B (GJ/MH Border – Sagbara – Dediapada – Netrang)"
     validation_run_id: str | None = None
     dashboard_summary: DashboardSummary
+    inventory_summary: dict[str, Any] = Field(default_factory=dict)
+    extraction_summary: dict[str, Any] = Field(default_factory=dict)
     rule_summaries: list[RuleExecutionSummary] = Field(default_factory=list)
     findings_decisions: list[FindingDetailResponse] = Field(default_factory=list)
+    formula_error_groups: list[dict[str, Any]] = Field(default_factory=list)
+    formula_error_review_history: list[dict[str, Any]] = Field(default_factory=list)
     manual_corrections: list[ManualCorrectionRecord] = Field(default_factory=list)
     audit_history: list[AuditEntry] = Field(default_factory=list)
 
@@ -73,5 +80,10 @@ class ReportSnapshot(BaseModel):
     audit_history: list[AuditEntry] = Field(default_factory=list)
     corrections: list[ManualCorrectionRecord] = Field(default_factory=list)
     dashboard: DashboardSummary
+    project_id: str | None = None
     project_name: str = "NH-753B (GJ/MH Border – Sagbara – Dediapada – Netrang)"
     demo_mode_active: bool = False
+    inventory_summary: dict[str, Any] = Field(default_factory=dict)
+    extraction_summary: dict[str, Any] = Field(default_factory=dict)
+    formula_error_groups: list[dict[str, Any]] = Field(default_factory=list)
+    formula_error_review_history: list[dict[str, Any]] = Field(default_factory=list)

@@ -21,6 +21,7 @@ import {
   OverviewDataBundle,
   runAllExtraction,
 } from '../api/vistaar'
+import { FormulaErrorGroupsPanel } from '../components/extraction/FormulaErrorGroupsPanel'
 
 interface ExtractionPageProps {
   data: OverviewDataBundle | null
@@ -376,7 +377,9 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
 
           {/* Records List */}
           <div className="space-y-2.5 max-h-[430px] overflow-y-auto pr-1">
-            {loadingRecords ? (
+            {topTab === 'errors' ? (
+              <FormulaErrorGroupsPanel />
+            ) : loadingRecords ? (
               <div className="py-12 text-center text-[12.5px] text-[#6B7280]">
                 Loading extracted records...
               </div>

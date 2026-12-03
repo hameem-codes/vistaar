@@ -3,6 +3,7 @@
 from collections import Counter
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from backend.api.routes.projects import resolve_project_processed_dir
 from backend.config import Settings, get_settings
 from backend.validation import OfficerDecision, Severity, VerificationStatus
 from backend.workbench import (
@@ -26,8 +27,11 @@ from backend.workbench import (
 router = APIRouter(prefix="/api/v1/workbench", tags=["workbench"])
 
 
-def _get_store(settings: Settings = Depends(get_settings)) -> WorkbenchStore:
-    return WorkbenchStore(settings.resolved_processed_data_dir)
+def _get_store(
+    project_id: str | None = Query(default=None),
+    settings: Settings = Depends(get_settings),
+) -> WorkbenchStore:
+    return WorkbenchStore(resolve_project_processed_dir(settings, project_id))
 
 
 @router.get("/findings", response_model=FindingsListResponse, summary="List and filter validation findings")

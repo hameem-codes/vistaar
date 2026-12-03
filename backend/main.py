@@ -5,9 +5,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.api.routes.extraction import router as extraction_router
+from backend.api.routes.formula_errors import router as formula_errors_router
 from backend.api.routes.health import router as health_router
 from backend.api.routes.inventory import router as inventory_router
 from backend.api.routes.normalization import router as normalization_router
+from backend.api.routes.projects import router as projects_router
 from backend.api.routes.reporting import router as reporting_router
 from backend.api.routes.validation import router as validation_router
 from backend.api.routes.workbench import router as workbench_router
@@ -53,6 +55,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(validation_router)
     app.include_router(workbench_router)
     app.include_router(reporting_router)
+    app.include_router(formula_errors_router)
+    app.include_router(projects_router)
     return app
 
 

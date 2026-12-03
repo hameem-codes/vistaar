@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { loadOverviewData, OverviewDataBundle } from './api/vistaar'
+import { fetchProjects, getProjectGeneration, loadOverviewData, OverviewDataBundle, setActiveProjectId } from './api/vistaar'
 import { Header } from './components/Header'
 import { NavTabId, Sidebar } from './components/Sidebar'
 import { DocumentsPage } from './pages/DocumentsPage'
@@ -36,9 +36,21 @@ export function App() {
     setLoading(true)
     setError(null)
     try {
+      try {
+        const projRes = await fetchProjects()
+        setActiveProjectId(projRes.active_project_id)
+      } catch {
+        // Preserve default NH-753B compatibility if project registry is unavailable
+      }
+      const gen = getProjectGeneration()
       const bundle = await loadOverviewData()
-      setData(bundle)
+      if (gen === getProjectGeneration()) {
+        setData(bundle)
+      }
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return
+      }
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setLoading(false)
@@ -97,7 +109,13 @@ export function App() {
           ) : activeTab === 'settings' ? (
             <SettingsPage />
           ) : activeTab === 'projects' ? (
-            <ProjectsPage onOpenProject={setActiveTab} />
+            <ProjectsPage
+              onOpenProject={setActiveTab}
+              onProjectSelected={() => {
+                setData(null)
+                void refresh()
+              }}
+            />
           ) : (
             <div className="px-7 py-10 max-w-[900px]">
               <div className="rounded-xl bg-[#111317] border border-white/[0.08] p-6">

@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from backend.config import Settings, get_settings
+from backend.api.routes.projects import get_project_scoped_settings
+from backend.config import Settings
 from backend.extraction import (
     DocumentExtractionSummary,
     ExtractionRunReport,
@@ -46,7 +47,7 @@ class ExtractionRunRequest(BaseModel):
 @router.post("/run", response_model=ExtractionRunReport, summary="Run document extraction pipeline")
 def trigger_extraction(
     request: ExtractionRunRequest,
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> ExtractionRunReport:
     """Execute read-only extraction on targeted dataset files and store JSONL outputs."""
     return run_extraction_pipeline(
@@ -62,7 +63,7 @@ def trigger_extraction(
 
 @router.get("/status", response_model=list[DocumentExtractionSummary], summary="List processed document manifest")
 def get_extraction_status(
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> list[DocumentExtractionSummary]:
     """Return all document extraction summaries recorded in processed_data/manifest.json."""
     manifest = load_manifest(settings.resolved_processed_data_dir)
@@ -74,7 +75,7 @@ def get_document_preview(
     document_id: str | None = Query(default=None, description="Deterministic document ID from extraction manifest"),
     relative_path: str | None = Query(default=None, description="Relative path of the document inside Datasets/"),
     limit: int = Query(default=5, ge=1, le=20),
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> dict[str, object]:
     """Return a lightweight preview from processed_data/documents/<doc_id>.jsonl."""
     if not document_id and not relative_path:
@@ -117,7 +118,7 @@ def get_document_preview(
 
 @router.get("/summary", summary="Aggregate extraction summary across processed documents")
 def get_extraction_summary(
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> dict[str, object]:
     """Return real aggregate counts from manifest.json and normalized/matching outputs."""
     proc = settings.resolved_processed_data_dir
@@ -169,7 +170,7 @@ def get_extraction_records(
     document_id: str | None = Query(default=None),
     content_type: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
-    settings: Settings = Depends(get_settings),
+    settings: Settings = Depends(get_project_scoped_settings),
 ) -> dict[str, object]:
     """Read extracted JSONL records for the Extraction tab without modifying Datasets/."""
     manifest = load_manifest(settings.resolved_processed_data_dir)

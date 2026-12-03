@@ -15,7 +15,13 @@ import {
   Check,
   Loader2,
 } from 'lucide-react';
-import { OverviewDataBundle, triggerPdfReport } from '../api/vistaar';
+import {
+  downloadReportFile,
+  OverviewDataBundle,
+  triggerAuditReport,
+  triggerExcelReport,
+  triggerPdfReport,
+} from '../api/vistaar';
 
 interface ReportsPageProps {
   data: OverviewDataBundle | null;
@@ -141,46 +147,23 @@ export function ReportsPage({ data }: ReportsPageProps) {
     const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     try {
-      if (format === 'PDF') {
-        const meta = await triggerPdfReport();
-        const filename = meta.file_path.split(/[\\/]/).pop() ?? 'NH-753B_Report.pdf';
+      if (format === 'PDF' || format === 'Excel' || format === 'JSON') {
+        const meta =
+          format === 'PDF'
+            ? await triggerPdfReport()
+            : format === 'Excel'
+              ? await triggerExcelReport()
+              : await triggerAuditReport();
+        const filename =
+          meta.file_path.split(/[\\/]/).pop() ??
+          (format === 'PDF' ? 'report.pdf' : format === 'Excel' ? 'report.xlsx' : 'audit.json');
+        await downloadReportFile(filename);
         const sizeLabel = `${Math.max(1, Math.round(meta.file_size_bytes / 1024))} KB`;
         setSessionHistory((prev) => [
           {
             id: `rep-${Date.now()}`,
             filename,
-            format: 'PDF',
-            generatedAt: timestamp,
-            sizeLabel,
-            status: 'Generated',
-          },
-          ...prev,
-        ]);
-        setGenMessage({
-          type: 'success',
-          text: `PDF report generated (${sizeLabel}): ${meta.file_path}`,
-        });
-      } else if (format === 'JSON') {
-        const payload = {
-          project: 'NH-753B — GJ/MH Border to Netrang',
-          validation_run_id: runId,
-          demo_mode: isDemo,
-          selected_types: selectedTypes,
-          summary: includeExecutive ? dash ?? null : undefined,
-          findings: data?.findings.items ?? [],
-        };
-        const filename = `NH-753B_Report_${Date.now()}.json`;
-        const bytes = triggerBlobDownload(
-          JSON.stringify(payload, null, 2),
-          'application/json',
-          filename,
-        );
-        const sizeLabel = `${Math.max(1, Math.round(bytes / 1024))} KB`;
-        setSessionHistory((prev) => [
-          {
-            id: `rep-${Date.now()}`,
-            filename,
-            format: 'JSON',
+            format,
             generatedAt: timestamp,
             sizeLabel,
             status: 'Downloaded',
@@ -189,37 +172,7 @@ export function ReportsPage({ data }: ReportsPageProps) {
         ]);
         setGenMessage({
           type: 'success',
-          text: `JSON report downloaded (${sizeLabel}): ${filename}`,
-        });
-      } else {
-        const rows = (data?.findings.items ?? []).map((item) => [
-          item.finding.finding_id,
-          item.finding.rule_id,
-          item.finding.severity,
-          item.finding.verification_status,
-          `"${(item.finding.explanation ?? '').replace(/"/g, '""')}"`,
-        ]);
-        const csv = [
-          ['Finding ID', 'Rule ID', 'Severity', 'Status', 'Explanation'].join(','),
-          ...rows.map((r) => r.join(',')),
-        ].join('\n');
-        const filename = `NH-753B_Findings_${Date.now()}.csv`;
-        const bytes = triggerBlobDownload(csv, 'text/csv;charset=utf-8;', filename);
-        const sizeLabel = `${Math.max(1, Math.round(bytes / 1024))} KB`;
-        setSessionHistory((prev) => [
-          {
-            id: `rep-${Date.now()}`,
-            filename,
-            format: 'Excel',
-            generatedAt: timestamp,
-            sizeLabel,
-            status: 'Downloaded',
-          },
-          ...prev,
-        ]);
-        setGenMessage({
-          type: 'success',
-          text: `Excel-compatible CSV downloaded (${sizeLabel}): ${filename}`,
+          text: `${format} report downloaded (${sizeLabel}): ${filename}`,
         });
       }
     } catch (err) {

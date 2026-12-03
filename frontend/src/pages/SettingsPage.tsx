@@ -16,6 +16,7 @@ import {
   fetchLatestValidation,
   fetchSystemHealth,
   SystemHealthResponse,
+  withActiveProject,
 } from '../api/vistaar'
 
 type SettingsSubTab = 'general' | 'validation' | 'roles' | 'system'
@@ -102,7 +103,7 @@ export function SettingsPage() {
         }
       })
 
-    fetch('/api/v1/extraction/status')
+    fetch(withActiveProject('/api/v1/extraction/status'))
       .then((r) => {
         if (!cancelled) setExtractionStatus(r.ok ? 'Healthy' : 'Degraded')
       })

@@ -145,6 +145,10 @@ def generate_pdf_report(snapshot: ReportSnapshot, output_dir: Path) -> ExportMet
 
       <h2>Skipped Validation Checks</h2>
       <table><thead><tr><th>Rule ID</th><th>Rule Name</th><th>Skip Reason</th></tr></thead><tbody>{skipped_rows}</tbody></table>
+      <h2>Formula Error Groups ({len(snapshot.formula_error_groups)})</h2>
+      <table><thead><tr><th>Group ID</th><th>Type</th><th>Members</th><th>Decision</th><th>Notes</th></tr></thead><tbody>{"".join(f"<tr><td>{_esc(g.get('group_id'))}</td><td>{_esc(g.get('group_type'))}</td><td>{_esc(g.get('member_count'))}</td><td>{_esc(g.get('review_decision'))}</td><td>{_esc(g.get('review_notes'))}</td></tr>" for g in snapshot.formula_error_groups[:50]) or "<tr><td colspan='5'>None</td></tr>"}</tbody></table>
+      <h2>Formula Error Group Review Evidence</h2>
+      <table><thead><tr><th>Group ID</th><th>Decision</th><th>Evidence Changed</th><th>Partial</th><th>Diff Fields</th></tr></thead><tbody>{"".join(f"<tr><td>{_esc(g.get('group_id'))}</td><td>{_esc(g.get('review_decision'))}</td><td>{'Unavailable' if g.get('evidence_changed') is None else _esc(g.get('evidence_changed'))}</td><td>{'Yes' if g.get('is_partial') else 'No'}</td><td>{_esc(', '.join(g.get('evidence_diff_fields') or []))}</td></tr>" for g in snapshot.formula_error_groups if g.get('evidence_snapshot') is not None) or "<tr><td colspan='5'>None</td></tr>"}</tbody></table>
 
       {_findings_table_html(confirmed, "Confirmed Findings", "No confirmed findings in this validation run.")}
       {_findings_table_html(unverified, "Unverified Findings (Not Confirmed Defects — Officer Review Required)", "No unverified findings in this validation run.")}

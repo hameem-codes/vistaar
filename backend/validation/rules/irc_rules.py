@@ -12,7 +12,8 @@ from backend.validation.models import (
     VerificationStatus,
 )
 
-# Verified directly from Schedule D (p.2: IRC:SP:84-2019) & Schedule B (p.7 Table 1):
+# DPR-derived provisional thresholds from Schedule D (p.2: IRC:SP:84-2019) & Schedule B (p.7 Table 1).
+# Clause number and thresholds have NOT been independently verified against the IRC:SP:84-2019 standard PDF.
 # VUP >= 20.00 m horizontal clearance; LVUP >= 12.00 m; SVUP >= 7.00 m.
 _IRC_SP_84_2019_MIN_HORIZONTAL_CLEARANCE_M: dict[str, float] = {
     "VUP": 20.0,
@@ -22,21 +23,24 @@ _IRC_SP_84_2019_MIN_HORIZONTAL_CLEARANCE_M: dict[str, float] = {
 
 
 class Irc001UnderpassHorizontalClearanceRule(ValidationRule):
-    """IRC001: Verify proposed VUP/LVUP/SVUP clear spans meet IRC:SP:84-2019 minimums."""
+    """IRC001: Provisional check of proposed VUP/LVUP/SVUP clear spans against DPR-cited IRC:SP:84-2019 minimums."""
 
     metadata = RuleMetadata(
         rule_id="IRC001",
         rule_name="IRC:SP:84-2019 Underpass Horizontal Clearance",
         description=(
-            "Checks proposed VUP (>= 20.0 m), LVUP (>= 12.0 m), and SVUP (>= 7.0 m) "
-            "horizontal clear spans against IRC:SP:84-2019 as specified in Schedule D (p.2) "
-            "and Schedule B (p.7 Table 1)."
+            "Provisional check of proposed VUP (>= 20.0 m), LVUP (>= 12.0 m), and SVUP (>= 7.0 m) "
+            "horizontal clear spans using thresholds cited in DPR Schedule D (p.2) and Schedule B (p.7 Table 1). "
+            "Clause number and thresholds are not independently verified against the IRC:SP:84-2019 standard."
         ),
-        severity=Severity.CRITICAL,
+        severity=Severity.HIGH,
         required_inputs=["pp_structures", "schedule_b_structures"],
         applicable_scope="proposed VUP / LVUP / SVUP structures (DESIGN chainage)",
         evidence_requirements=["normalized_type", "span_length_m", "source_refs"],
         rule_version="1.0.0",
+        standard_reference="IRC:SP:84-2019",
+        clause_number="Not independently verified",
+        standards_verification_status="Provisional / Unverified",
     )
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
@@ -59,7 +63,7 @@ class Irc001UnderpassHorizontalClearanceRule(ValidationRule):
                 findings.append(
                     self.make_finding(
                         finding_id=f"IRC001_{st.structure_id}",
-                        verification_status=VerificationStatus.CONFIRMED,
+                        verification_status=VerificationStatus.UNVERIFIED,
                         source_documents=st.source_refs,
                         extracted_value={
                             "structure_type": st.normalized_type,
@@ -68,14 +72,18 @@ class Irc001UnderpassHorizontalClearanceRule(ValidationRule):
                             "total_clear_span_m": total_clear,
                         },
                         comparison_value={
-                            "standard": "IRC:SP:84-2019 (via Schedule D p.2 & Schedule B p.7 Table 1)",
+                            "standard": "IRC:SP:84-2019",
+                            "clause": "Not independently verified",
+                            "verification_status": "Provisional / Unverified",
+                            "dpr_source_reference": "Schedule D p.2 & Schedule B p.7 Table 1",
                             "min_horizontal_clearance_m": min_req,
                         },
                         explanation=(
                             f"{st.normalized_type} at {st.chainage.raw_value} has clear span {total_clear} m "
-                            f"('{st.dimensions_raw}'), below the {min_req} m minimum in IRC:SP:84-2019 / Schedule B p.7."
+                            f"('{st.dimensions_raw}'), below the provisional {min_req} m threshold cited in "
+                            "DPR Schedule D p.2 & Schedule B p.7 (IRC:SP:84-2019 clause not independently verified)."
                         ),
-                        suggested_officer_action="Verify whether structure is misclassified (e.g. PUP vs LVUP) or requires span revision.",
+                        suggested_officer_action="Verify whether structure is misclassified (e.g. PUP vs LVUP) or requires span revision; confirm applicable IRC:SP:84-2019 clause.",
                     )
                 )
         return RuleExecutionResult(status="executed", findings=findings)

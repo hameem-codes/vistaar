@@ -469,21 +469,49 @@ export function ValidationPage({ data, onRefresh }: ValidationPageProps) {
                       </div>
                       <div className="flex justify-between gap-2">
                         <span className="text-[#6B7280]">Severity</span>
-                        <span className="text-[#D1D5DB] capitalize">{selectedRule.severity}</span>
+                        <span className="text-[#D1D5DB] capitalize">
+                          {selectedRule.severity === 'high' ? 'Major' : selectedRule.severity}
+                        </span>
                       </div>
                       <div className="flex justify-between gap-2">
                         <span className="text-[#6B7280]">Standard</span>
                         <span className="text-[#D1D5DB] text-right">
-                          {selectedRule.rule_id.startsWith('IRC')
-                            ? 'IRC:SP:84-2019'
-                            : 'NHAI DPR / IRC Guidelines'}
+                          {selectedRule.standard_reference ??
+                            (selectedRule.rule_id.startsWith('IRC')
+                              ? 'IRC:SP:84-2019'
+                              : 'NHAI DPR / IRC Guidelines')}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6B7280]">Clause</span>
+                        <span className="text-[#D1D5DB] text-right">
+                          {selectedRule.clause_number ??
+                            (selectedRule.rule_id === 'IRC001'
+                              ? 'Not independently verified'
+                              : '—')}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#6B7280]">Verification</span>
+                        <span
+                          className={`text-right ${
+                            selectedRule.standards_verification_status === 'Provisional / Unverified' ||
+                            selectedRule.rule_id === 'IRC001'
+                              ? 'text-amber-300'
+                              : 'text-[#D1D5DB]'
+                          }`}
+                        >
+                          {selectedRule.standards_verification_status ??
+                            (selectedRule.rule_id === 'IRC001'
+                              ? 'Provisional / Unverified'
+                              : 'Verified')}
                         </span>
                       </div>
                       <div className="flex justify-between gap-2">
                         <span className="text-[#6B7280]">Reference</span>
                         <span className="text-[#D1D5DB] text-right">
                           {selectedRule.rule_id === 'IRC001'
-                            ? 'IRC:SP:84-2019 (Sch D p.2, Sch B p.7)'
+                            ? 'DPR Sch D p.2, Sch B p.7'
                             : selectedRule.applicable_scope}
                         </span>
                       </div>

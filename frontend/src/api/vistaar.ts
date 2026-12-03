@@ -77,6 +77,9 @@ export interface RuleMetadata {
   applicable_scope: string
   evidence_requirements: string[]
   rule_version: string
+  standard_reference?: string | null
+  clause_number?: string | null
+  standards_verification_status?: string
 }
 
 export interface RuleExecutionSummary {

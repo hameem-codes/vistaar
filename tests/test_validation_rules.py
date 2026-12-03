@@ -212,7 +212,7 @@ def test_cp001_and_irc001_and_never_auto_accepted(tmp_path: Path) -> None:
     rep = run_validation_engine(tmp_path, context=ctx, enabled_rule_ids=["CP001", "IRC001"], persist=False)
     irc_findings = [f for f in rep.findings if f.rule_id == "IRC001"]
     assert len(irc_findings) == 1
-    assert irc_findings[0].verification_status == VerificationStatus.CONFIRMED
+    assert irc_findings[0].verification_status == VerificationStatus.UNVERIFIED
     assert all(f.officer_decision == OfficerDecision.PENDING for f in rep.findings)
 
 

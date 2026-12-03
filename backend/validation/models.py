@@ -47,6 +47,9 @@ class RuleMetadata(BaseModel):
     applicable_scope: str
     evidence_requirements: list[str]
     rule_version: str = "1.0.0"
+    standard_reference: str | None = None
+    clause_number: str | None = None
+    standards_verification_status: str = "Verified"
 
 
 class ValidationFinding(BaseModel):

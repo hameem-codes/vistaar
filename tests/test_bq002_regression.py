@@ -82,3 +82,38 @@ def test_bq002_skips_different_item_codes_or_quantities() -> None:
     res = rule.evaluate(ctx)
     assert res.status == "executed"
     assert res.findings == []
+
+
+def test_bq002_skips_numeric_height_bands_and_summary_headings() -> None:
+    rule = Bq002DuplicateBoqItemsRule()
+    ctx = ValidationContext(
+        boq_items=[
+            BoqItem(
+                boq_id="hb_n1",
+                item_description="1.50",
+                section_name="MES Retaining wall.",
+                source_refs=[_ref("A10")],
+            ),
+            BoqItem(
+                boq_id="hb_n2",
+                item_description="1.50",
+                section_name="MES Retaining wall.",
+                source_refs=[_ref("A11")],
+            ),
+            BoqItem(
+                boq_id="pptx_1",
+                item_description="Sub-Total",
+                section_name="unspecified",
+                source_refs=[_ref("A12")],
+            ),
+            BoqItem(
+                boq_id="pptx_2",
+                item_description="Sub-Total",
+                section_name="unspecified",
+                source_refs=[_ref("A13")],
+            ),
+        ]
+    )
+    res = rule.evaluate(ctx)
+    assert res.status == "executed"
+    assert res.findings == []

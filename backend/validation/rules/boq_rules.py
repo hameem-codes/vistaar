@@ -19,8 +19,12 @@ _IGNORED_DESCRIPTIONS = {
     "total",
     "grand total",
     "sub total",
+    "sub-total",
+    "subtotal",
     "sr. no.",
     "sr no",
+    "sl. no.",
+    "s. no.",
     "particulars",
     "item",
     "unit",
@@ -28,6 +32,8 @@ _IGNORED_DESCRIPTIONS = {
     "qty",
     "rate",
     "amount",
+    "structure",
+    "structures",
 }
 
 
@@ -129,7 +135,13 @@ class Bq002DuplicateBoqItemsRule(ValidationRule):
         ] = defaultdict(list)
         for item in context.boq_items:
             desc_norm = " ".join(item.item_description.lower().split())
-            if desc_norm in _IGNORED_DESCRIPTIONS or len(desc_norm) < 4:
+            if (
+                desc_norm in _IGNORED_DESCRIPTIONS
+                or len(desc_norm) < 4
+                or desc_norm.replace(".", "").replace("-", "").isdigit()
+            ):
+                continue
+            if item.rate is None and item.amount is None:
                 continue
             fname = item.source_refs[0].file_name if item.source_refs else "unknown"
             sec = item.section_name or "unspecified"

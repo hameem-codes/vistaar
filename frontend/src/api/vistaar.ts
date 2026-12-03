@@ -9,6 +9,7 @@ export interface DatasetFileRecord {
   size_mb: number
   modified_at_utc: string
   processing_status: string
+  source?: 'dataset' | 'upload'
 }
 
 export interface InventoryResponse {
@@ -274,4 +275,128 @@ export async function runAllExtraction(force = false): Promise<{ processed_count
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ force }),
   })
+}
+
+export function getDocumentFileUrl(relativePath: string): string {
+  return `/api/v1/inventory/file?relative_path=${encodeURIComponent(relativePath)}`
+}
+
+export async function fetchUploadedDocuments(): Promise<DatasetFileRecord[]> {
+  try {
+    const res = await fetchJson<{ files: DatasetFileRecord[] }>('/api/v1/inventory/uploads')
+    return res.files ?? []
+  } catch {
+    return []
+  }
+}
+
+export function uploadDocumentFile(
+  file: File,
+  onProgress?: (pct: number) => void
+): Promise<DatasetFileRecord> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api/v1/inventory/upload?filename=${encodeURIComponent(file.name)}`)
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && onProgress) {
+        onProgress(Math.round((ev.loaded / ev.total) * 100))
+      }
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as DatasetFileRecord)
+        } catch {
+          reject(new Error('Invalid upload response from server.'))
+        }
+      } else {
+        try {
+          const err = JSON.parse(xhr.responseText) as { detail?: string }
+          reject(new Error(err.detail || `Upload failed (status ${xhr.status}).`))
+        } catch {
+          reject(new Error(`Upload failed (status ${xhr.status}).`))
+        }
+      }
+    }
+    xhr.onerror = () => reject(new Error('Network error during file upload.'))
+    xhr.send(file)
+  })
+}
+
+export interface EvidenceRecord {
+  source_documents: SourceDocumentRef[]
+  supporting_context: Record<string, unknown>[]
+  extracted_values?: Record<string, unknown>
+  expected_values?: Record<string, unknown>
+}
+
+export interface AuditEntryRecord {
+  audit_id?: string
+  finding_id: string
+  action: string
+  actor: string
+  timestamp_utc: string
+  previous_decision?: string | null
+  new_decision?: string | null
+  reason?: string | null
+  details?: string | null
+}
+
+export async function fetchWorkbenchFindings(limit = 100): Promise<FindingsListResponse> {
+  return fetchJson(`/api/v1/workbench/findings?limit=${limit}`)
+}
+
+export async function fetchValidationRules(): Promise<RuleMetadata[]> {
+  return fetchJson('/api/v1/validation/rules')
+}
+
+export async function fetchFindingEvidence(findingId: string): Promise<EvidenceRecord> {
+  return fetchJson(`/api/v1/workbench/findings/${encodeURIComponent(findingId)}/evidence`)
+}
+
+export async function fetchFindingAudit(findingId: string): Promise<AuditEntryRecord[]> {
+  return fetchJson(`/api/v1/workbench/findings/${encodeURIComponent(findingId)}/audit`)
+}
+
+export async function submitFindingReview(
+  findingId: string,
+  payload: { decision: 'accepted' | 'rejected' | 'investigating'; reason: string; reviewer: string }
+): Promise<FindingDetailResponse> {
+  return fetchJson(`/api/v1/workbench/findings/${encodeURIComponent(findingId)}/review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function submitManualCorrection(
+  findingId: string,
+  payload: {
+    field_name: string
+    original_value: string
+    corrected_value: string
+    reason: string
+    reviewer: string
+    revalidate: boolean
+  }
+): Promise<unknown> {
+  return fetchJson(`/api/v1/workbench/findings/${encodeURIComponent(findingId)}/correct`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+}
+
+export interface SystemHealthResponse {
+  status: string
+  app_name: string
+  version: string
+  environment: string
+  datasets_dir: string
+  datasets_accessible: boolean
+  timestamp_utc: string
+}
+
+export async function fetchSystemHealth(): Promise<SystemHealthResponse> {
+  return fetchJson('/health')
 }

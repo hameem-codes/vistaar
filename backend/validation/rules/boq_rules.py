@@ -1,12 +1,14 @@
 """BOQ arithmetic, duplicate scoping, and schedule comparison rules (BQ001, BQ002, BQ003)."""
 
 from collections import defaultdict
+from difflib import SequenceMatcher
 
 from backend.validation.base import (
     RuleExecutionResult,
     ValidationContext,
     ValidationRule,
 )
+from backend.validation.config_loader import RuleConfig
 from backend.validation.models import (
     RuleMetadata,
     Severity,
@@ -64,18 +66,18 @@ def _is_valid_boq_arithmetic_candidate(item: object) -> bool:
 class Bq001QuantityRateArithmeticRule(ValidationRule):
     """BQ001: Verify Quantity * Rate == Amount on BOQ items where all three are present."""
 
-    metadata = RuleMetadata(
-        rule_id="BQ001",
-        rule_name="Quantity × Rate Arithmetic",
-        description="Checks whether Quantity × Rate equals Amount (within 0.5% or 1.0 unit rounding tolerance) for BOQ items with all three numeric fields.",
-        severity=Severity.HIGH,
-        required_inputs=["boq_items"],
-        applicable_scope="boq_items with explicit quantity, rate, and amount",
-        evidence_requirements=["quantity", "rate", "amount", "source_refs"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("BQ001", config)
+        if cfg.tolerance is None:
+            raise ValueError("BQ001 RuleConfig must define a tolerance.")
+        self.abs_tol = float(cfg.tolerance.value)
+        self.rel_pct = float(cfg.tolerance.relative_pct or 0.0) / 100.0
+        self.escalation_diff_inr = float(cfg.parameters.get("major_escalation_diff_inr", 10000.0))
+        self.escalated_severity = Severity(cfg.parameters.get("escalated_severity", "Major"))
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         eligible = [b for b in context.boq_items if _is_valid_boq_arithmetic_candidate(b)]
         if not eligible:
             return RuleExecutionResult(
@@ -87,12 +89,14 @@ class Bq001QuantityRateArithmeticRule(ValidationRule):
         for item in eligible:
             expected = round(item.quantity * item.rate, 2)
             diff = abs(expected - item.amount)
-            tol = max(1.0, 0.005 * abs(expected))
+            tol = max(self.abs_tol, self.rel_pct * abs(expected))
             if diff > tol:
+                sev = self.escalated_severity if diff > self.escalation_diff_inr else self.metadata.severity
                 findings.append(
                     self.make_finding(
                         finding_id=f"BQ001_{item.boq_id}",
                         verification_status=VerificationStatus.CONFIRMED,
+                        severity=sev,
                         source_documents=item.source_refs,
                         extracted_value={
                             "description": item.item_description,
@@ -114,30 +118,32 @@ class Bq001QuantityRateArithmeticRule(ValidationRule):
 class Bq002DuplicateBoqItemsRule(ValidationRule):
     """BQ002: Detect duplicate BOQ line items scoped within the same document and sheet/section."""
 
-    metadata = RuleMetadata(
-        rule_id="BQ002",
-        rule_name="Duplicate BOQ Items",
-        description="Detects identical BOQ descriptions with matching unit/rate/amount repeated within the same document and sheet/section.",
-        severity=Severity.MEDIUM,
-        required_inputs=["boq_items"],
-        applicable_scope="intra-sheet / intra-section BOQ items",
-        evidence_requirements=["item_description", "section_name", "source_refs"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("BQ002", config)
+        if "min_description_length" not in cfg.parameters:
+            raise ValueError("BQ002 RuleConfig must define parameters.min_description_length.")
+        if "fuzzy_threshold" not in cfg.parameters:
+            raise ValueError("BQ002 RuleConfig must define parameters.fuzzy_threshold.")
+        if "item_code_severity" not in cfg.parameters:
+            raise ValueError("BQ002 RuleConfig must define parameters.item_code_severity.")
+        self.min_desc_len = int(cfg.parameters["min_description_length"])
+        self.fuzzy_threshold = float(cfg.parameters["fuzzy_threshold"])
+        self.item_code_severity = Severity(cfg.parameters["item_code_severity"])
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         if not context.boq_items:
             return RuleExecutionResult(status="skipped", skip_reason="No normalized BOQ items available.")
 
-        grouped: dict[
-            tuple[str, str, str, str, str, float | None, float | None, float | None],
-            list,
-        ] = defaultdict(list)
+        # Tier 1: Exact item_code duplicates within same document/section -> Major
+        by_code: dict[tuple[str, str, str], list] = defaultdict(list)
+        eligible = []
         for item in context.boq_items:
             desc_norm = " ".join(item.item_description.lower().split())
             if (
                 desc_norm in _IGNORED_DESCRIPTIONS
-                or len(desc_norm) < 4
+                or len(desc_norm) < self.min_desc_len
                 or desc_norm.replace(".", "").replace("-", "").isdigit()
             ):
                 continue
@@ -146,53 +152,93 @@ class Bq002DuplicateBoqItemsRule(ValidationRule):
             fname = item.source_refs[0].file_name if item.source_refs else "unknown"
             sec = item.section_name or "unspecified"
             item_code = (getattr(item, "item_code", None) or "").lower().strip()
-            unit = (item.unit or "").lower().strip()
-            key = (fname, sec, item_code, desc_norm, unit, item.quantity, item.rate, item.amount)
-            grouped[key].append(item)
+            if item_code:
+                by_code[(fname, sec, item_code)].append(item)
+            else:
+                eligible.append((item, fname, sec, desc_norm))
 
         findings: list[ValidationFinding] = []
-        for (fname, sec, _item_code, desc_norm, _unit, _qty, rate, amount), items in grouped.items():
+        for (fname, sec, item_code), items in by_code.items():
             if len(items) > 1:
                 refs = [r for it in items for r in it.source_refs]
                 findings.append(
                     self.make_finding(
-                        finding_id=f"BQ002_{items[0].boq_id}",
+                        finding_id=f"BQ002_code_{items[0].boq_id}",
                         verification_status=VerificationStatus.UNVERIFIED,
+                        severity=self.item_code_severity,
                         source_documents=refs,
                         extracted_value={
                             "file_name": fname,
                             "section": sec,
-                            "description": items[0].item_description,
+                            "item_code": item_code,
                             "occurrences": len(items),
-                            "rate": rate,
-                            "amount": amount,
                         },
                         comparison_value=1,
-                        explanation=(
-                            f"BOQ item '{items[0].item_description[:60]}' appears {len(items)} times "
-                            f"within {fname} [{sec}]."
-                        ),
-                        suggested_officer_action="Verify whether repeated rows are distinct sub-locations or accidental double-counting.",
+                        explanation=f"BOQ item_code '{item_code}' appears {len(items)} times within {fname} [{sec}].",
+                        suggested_officer_action=self.config.suggested_action,
                     )
                 )
+
+        # Tier 2: Description/unit/rate or fuzzy > 0.95 within same document/section -> Advisory
+        by_scope: dict[tuple[str, str], list[tuple]] = defaultdict(list)
+        for item, fname, sec, desc_norm in eligible:
+            by_scope[(fname, sec)].append((item, desc_norm))
+
+        seen_pairs: set[tuple[str, str]] = set()
+        for (fname, sec), scoped in by_scope.items():
+            for i in range(len(scoped)):
+                it_a, desc_a = scoped[i]
+                unit_a = (it_a.unit or "").lower().strip()
+                for j in range(i + 1, len(scoped)):
+                    it_b, desc_b = scoped[j]
+                    if it_a.boq_id == it_b.boq_id:
+                        continue
+                    pair_key = (min(it_a.boq_id, it_b.boq_id), max(it_a.boq_id, it_b.boq_id))
+                    if pair_key in seen_pairs:
+                        continue
+                    unit_b = (it_b.unit or "").lower().strip()
+                    if unit_a != unit_b or it_a.rate != it_b.rate:
+                        continue
+                    sim = 1.0 if desc_a == desc_b else SequenceMatcher(None, desc_a, desc_b).ratio()
+                    if sim > self.fuzzy_threshold:
+                        seen_pairs.add(pair_key)
+                        findings.append(
+                            self.make_finding(
+                                finding_id=f"BQ002_{it_a.boq_id}_{it_b.boq_id}",
+                                verification_status=VerificationStatus.UNVERIFIED,
+                                severity=self.metadata.severity,
+                                source_documents=it_a.source_refs + it_b.source_refs,
+                                extracted_value={
+                                    "file_name": fname,
+                                    "section": sec,
+                                    "description_a": it_a.item_description,
+                                    "description_b": it_b.item_description,
+                                    "similarity_score": round(sim, 4),
+                                    "rate": it_a.rate,
+                                },
+                                comparison_value=1,
+                                explanation=(
+                                    f"Potential duplicate BOQ item (similarity={sim:.4f}) within {fname} [{sec}]: "
+                                    f"'{it_a.item_description[:50]}'."
+                                ),
+                                suggested_officer_action=self.config.suggested_action,
+                            )
+                        )
         return RuleExecutionResult(status="executed", findings=findings)
 
 
 class Bq003BoqVsScheduleQuantityRule(ValidationRule):
     """BQ003: Compare BOQ structure/length quantities against normalized schedules when mapped."""
 
-    metadata = RuleMetadata(
-        rule_id="BQ003",
-        rule_name="BOQ Quantity vs Schedule",
-        description="Compares explicit BOQ item quantities against normalized Schedule B / TCS quantities when unambiguous 1:1 mappings exist.",
-        severity=Severity.MEDIUM,
-        required_inputs=["boq_items", "schedule_b_structures", "tcs_segments"],
-        applicable_scope="unambiguously mapped BOQ-to-schedule quantities",
-        evidence_requirements=["boq_quantity", "schedule_quantity", "source_refs"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("BQ003", config)
+        if cfg.tolerance is None:
+            raise ValueError("BQ003 RuleConfig must define a tolerance.")
+        self.tolerance_km = float(cfg.tolerance.value)
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         # Check if any BOQ item explicitly carries unit='km' or 'nos' mapped to total highway length or structure counts
         km_items = [
             b for b in context.boq_items
@@ -208,7 +254,7 @@ class Bq003BoqVsScheduleQuantityRule(ValidationRule):
         tcs_km = round(sum(s.length_m for s in context.tcs_segments) / 1000.0, 3)
         findings: list[ValidationFinding] = []
         for item in km_items:
-            if abs(item.quantity - tcs_km) > 0.05:
+            if abs(item.quantity - tcs_km) > self.tolerance_km:
                 findings.append(
                     self.make_finding(
                         finding_id=f"BQ003_{item.boq_id}",

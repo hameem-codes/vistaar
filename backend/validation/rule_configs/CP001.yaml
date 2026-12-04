@@ -1,0 +1,22 @@
+rule_id: CP001
+version: 1.0.0
+enabled: true
+rule_name: Missing Schedule / Drawing References
+description: Checks that expected DPR categories were discovered/extracted without errors and that TCS references reconcile across Schedule B and TCS Schedule.
+default_severity: medium
+applicable_scope: DPR package completeness
+required_inputs:
+  - document_manifest
+  - tcs_segments
+evidence_requirements:
+  - document_manifest
+  - tcs_segments
+parameters:
+  expected_dpr_categories:
+    - tcs_schedule
+    - typical_cross_section
+    - plan_and_profile
+    - technical_schedule
+    - alignment_kmz
+    - cost_estimate
+suggested_action: Cross-check TCS Schedule and Schedule B for missing segment.

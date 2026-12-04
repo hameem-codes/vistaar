@@ -6,6 +6,7 @@ from backend.validation.base import (
     ValidationContext,
     ValidationRule,
 )
+from backend.validation.config_loader import RuleConfig
 from backend.validation.models import (
     RuleMetadata,
     Severity,
@@ -26,18 +27,15 @@ _EXPECTED_DPR_CATEGORIES = {
 class Cp001MissingScheduleDrawingRefsRule(ValidationRule):
     """CP001: Check presence of required DPR categories and Schedule B vs TCS Schedule consistency."""
 
-    metadata = RuleMetadata(
-        rule_id="CP001",
-        rule_name="Missing Schedule / Drawing References",
-        description="Checks that expected DPR categories were discovered/extracted without errors and that TCS references reconcile across Schedule B and TCS Schedule.",
-        severity=Severity.MEDIUM,
-        required_inputs=["document_manifest", "tcs_segments"],
-        applicable_scope="DPR package completeness",
-        evidence_requirements=["document_manifest", "tcs_segments"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("CP001", config)
+        if "expected_dpr_categories" not in cfg.parameters or not cfg.parameters["expected_dpr_categories"]:
+            raise ValueError("CP001 RuleConfig must define non-empty parameters.expected_dpr_categories.")
+        self.expected_categories = set(cfg.parameters["expected_dpr_categories"])
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         if not context.document_manifest:
             return RuleExecutionResult(status="skipped", skip_reason="No document extraction manifest available.")
 
@@ -60,7 +58,7 @@ class Cp001MissingScheduleDrawingRefsRule(ValidationRule):
                     )
                 )
 
-        missing_cats = sorted(_EXPECTED_DPR_CATEGORIES - present_cats)
+        missing_cats = sorted(self.expected_categories - present_cats)
         for cat in missing_cats:
             findings.append(
                 self.make_finding(

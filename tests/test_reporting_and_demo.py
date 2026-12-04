@@ -265,3 +265,61 @@ def test_reporting_resilience_missing_and_malformed_artifacts(tmp_path: Path) ->
     data2 = json.loads(Path(aud2.json()["file_path"]).read_text(encoding="utf-8"))
     assert len(data2["formula_error_groups"]) == 1
     assert data2["formula_error_groups"][0]["evidence_changed"] is None
+
+
+def test_export_run_id_integrity_and_missing_run_rejection(tmp_path: Path) -> None:
+    import json
+    from fastapi.testclient import TestClient
+    from backend.config import Settings
+    from backend.main import create_app
+    from backend.validation.models import ValidationRunReport
+
+    settings = Settings(_env_file=None, datasets_dir=tmp_path, processed_data_dir=tmp_path)
+    client = TestClient(create_app(settings))
+    client.post("/api/v1/projects", json={"project_id": "proj-run", "project_name": "RunTest", "dpr_identifier": "RUN-1"})
+    proj_dir = tmp_path / "projects" / "proj-run"
+
+    # 1. Missing validation run & findings -> 404 on PDF and Excel
+    for ep in ("/api/v1/reports/pdf", "/api/v1/reports/excel"):
+        resp = client.post(f"{ep}?project_id=proj-run")
+        assert resp.status_code == 404
+
+    # 2. Missing validation_report.json with explicit expected_run_id -> 409 (never silent no_run)
+    for ep in ("/api/v1/reports/pdf", "/api/v1/reports/excel", "/api/v1/reports/audit"):
+        resp = client.post(f"{ep}?project_id=proj-run&expected_run_id=val_missing_123")
+        assert resp.status_code == 409
+
+    # 3. Create cached validation_report.json -> all three exports use exact same run_id
+    from datetime import datetime, timezone
+    val_dir = proj_dir / "validation"
+    val_dir.mkdir(parents=True, exist_ok=True)
+    run = ValidationRunReport(
+        run_id="val_20261204T120000Z_abc12345",
+        executed_at_utc=datetime.now(timezone.utc),
+        processed_data_dir=str(proj_dir),
+        total_rules=10,
+        executed_rules=10,
+        skipped_rules=0,
+        total_findings=0,
+        confirmed_findings=0,
+        unverified_findings=0,
+        evidence_coverage_pct=100.0,
+    )
+    (val_dir / "validation_report.json").write_text(run.model_dump_json(indent=2), encoding="utf-8")
+
+    pdf_resp = client.post("/api/v1/reports/pdf?project_id=proj-run&expected_run_id=val_20261204T120000Z_abc12345")
+    xls_resp = client.post("/api/v1/reports/excel?project_id=proj-run&expected_run_id=val_20261204T120000Z_abc12345")
+    aud_resp = client.post("/api/v1/reports/audit?project_id=proj-run&expected_run_id=val_20261204T120000Z_abc12345")
+    assert pdf_resp.status_code == 200
+    assert xls_resp.status_code == 200
+    assert aud_resp.status_code == 200
+    assert pdf_resp.json()["validation_run_id"] == "val_20261204T120000Z_abc12345"
+    assert xls_resp.json()["validation_run_id"] == "val_20261204T120000Z_abc12345"
+    assert aud_resp.json()["validation_run_id"] == "val_20261204T120000Z_abc12345"
+    aud_json = json.loads(Path(aud_resp.json()["file_path"]).read_text(encoding="utf-8"))
+    assert aud_json["validation_run_id"] == "val_20261204T120000Z_abc12345"
+
+    # 4. Unknown/mismatched expected_run_id -> 409 on all three
+    for ep in ("/api/v1/reports/pdf", "/api/v1/reports/excel", "/api/v1/reports/audit"):
+        resp = client.post(f"{ep}?project_id=proj-run&expected_run_id=val_wrong_999")
+        assert resp.status_code == 409

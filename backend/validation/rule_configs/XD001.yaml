@@ -1,0 +1,27 @@
+rule_id: XD001
+version: 1.0.0
+enabled: true
+rule_name: Structure Dimension Mismatches
+description: Checks matched structure pairs across Plan & Profile and Schedule B for conflicting span counts or span lengths.
+default_severity: Major
+applicable_scope: design_chainage / matched proposed structures
+required_inputs:
+  - matching_report
+  - pp_structures
+  - schedule_b_structures
+evidence_requirements:
+  - left_dimensions
+  - right_dimensions
+  - source_documents
+tolerance:
+  value: 0.05
+  unit: m
+  mode: max_of
+  relative_pct: 1.0
+parameters:
+  primary_design_structure_types:
+    - Major Bridge
+    - Minor Bridge
+    - ROB
+  escalated_severity: Critical
+suggested_action: Reconcile span arrangement between Plan & Profile and Schedule B.

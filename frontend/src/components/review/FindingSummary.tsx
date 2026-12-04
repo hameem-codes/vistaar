@@ -14,9 +14,16 @@ export function FindingSummary({ finding }: { finding: MockReviewFinding }) {
             {finding.checkCategory}
           </span>
         </div>
-        <span className="px-2.5 py-0.5 rounded-full bg-[#181A20] border border-white/[0.08] text-[11px] text-[#9CA3AF]">
-          Decision: {finding.decisionStatus}
-        </span>
+        <div className="flex items-center gap-2">
+          {(finding as { reviewLabel?: string }).reviewLabel && (
+            <span className="px-2.5 py-0.5 rounded-full bg-[#332713] border border-[#4C3A1C] text-[11px] text-[#D8A648]">
+              {(finding as { reviewLabel?: string }).reviewLabel}
+            </span>
+          )}
+          <span className="px-2.5 py-0.5 rounded-full bg-[#181A20] border border-white/[0.08] text-[11px] text-[#9CA3AF]">
+            Decision: {finding.decisionStatus}
+          </span>
+        </div>
       </div>
 
       <div>

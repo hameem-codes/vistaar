@@ -69,7 +69,15 @@ def match_tcs_segments(tcs_unique: list[TcsSegment]) -> tuple[list[EntityMatch],
 
 
 def _dims_compatible(a: StructureEntity, b: StructureEntity) -> tuple[bool, bool]:
-    """Return (exact_dim_match, compatible_dim_match)."""
+    """Return (exact_dim_match, compatible_dim_match) using compound-span totals when parseable."""
+    from backend.validation.rules.cross_doc_rules import parse_compound_span_total_m
+
+    a_compound = parse_compound_span_total_m(a.dimensions_raw)
+    b_compound = parse_compound_span_total_m(b.dimensions_raw)
+    if a_compound is not None and b_compound is not None:
+        exact = abs(a_compound[1] - b_compound[1]) < 0.05
+        return exact, exact
+
     if a.span_count is not None and b.span_count is not None and a.span_length_m is not None and b.span_length_m is not None:
         exact = (a.span_count == b.span_count) and (abs(a.span_length_m - b.span_length_m) < 0.05)
         return exact, exact

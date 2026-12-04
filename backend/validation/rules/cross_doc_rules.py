@@ -1,11 +1,14 @@
 """Cross-document validation rules (XD001, XD002)."""
 
+import re
+
 from backend.matching.models import MatchClassification
 from backend.validation.base import (
     RuleExecutionResult,
     ValidationContext,
     ValidationRule,
 )
+from backend.validation.config_loader import RuleConfig
 from backend.validation.models import (
     RuleMetadata,
     Severity,
@@ -14,21 +17,50 @@ from backend.validation.models import (
 )
 
 
+_SPAN_GROUP_RE = re.compile(
+    r"^\s*(\d+)\s*[xX×]\s*(\d+(?:\.\d+)?)\s*(?:m|mtrs?|metres?|meters?)?\s*$",
+    re.IGNORECASE,
+)
+
+
+def parse_compound_span_total_m(raw: str | None) -> tuple[int, float] | None:
+    """Parse compound span expressions like '4X35+8X30m' into (total_spans, total_length_m).
+
+    Returns None if the expression is empty, malformed, or has non-positive values.
+    """
+    if not raw or not raw.strip():
+        return None
+    parts = raw.split("+")
+    total_spans = 0
+    total_length_m = 0.0
+    for part in parts:
+        m = _SPAN_GROUP_RE.match(part)
+        if not m:
+            return None
+        count = int(m.group(1))
+        length_m = float(m.group(2))
+        if count <= 0 or length_m <= 0:
+            return None
+        total_spans += count
+        total_length_m += count * length_m
+    return total_spans, round(total_length_m, 4)
+
+
 class Xd001StructureDimensionMismatchRule(ValidationRule):
     """XD001: Flag span/dimension mismatches on deterministically matched structures."""
 
-    metadata = RuleMetadata(
-        rule_id="XD001",
-        rule_name="Structure Dimension Mismatches",
-        description="Checks matched structure pairs across Plan & Profile and Schedule B for conflicting span counts or span lengths.",
-        severity=Severity.HIGH,
-        required_inputs=["matching_report", "pp_structures", "schedule_b_structures"],
-        applicable_scope="design_chainage / matched proposed structures",
-        evidence_requirements=["left_dimensions", "right_dimensions", "source_documents"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("XD001", config)
+        if cfg.tolerance is None:
+            raise ValueError("XD001 RuleConfig must define a tolerance.")
+        self.abs_tol_m = float(cfg.tolerance.value)
+        self.rel_pct = float(cfg.tolerance.relative_pct or 0.0) / 100.0
+        self.primary_types = {str(t).lower() for t in cfg.parameters.get("primary_design_structure_types", [])}
+        self.escalated_severity = Severity(cfg.parameters.get("escalated_severity", "Critical"))
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         if context.matching_report is None:
             return RuleExecutionResult(status="skipped", skip_reason="No matching_report available.")
 
@@ -64,17 +96,51 @@ class Xd001StructureDimensionMismatchRule(ValidationRule):
             if left is None or right is None:
                 continue
 
+            sev = (
+                self.escalated_severity
+                if (left.normalized_type.lower() in self.primary_types or right.normalized_type.lower() in self.primary_types)
+                else self.metadata.severity
+            )
+
+            left_compound = parse_compound_span_total_m(left.dimensions_raw)
+            right_compound = parse_compound_span_total_m(right.dimensions_raw)
+            if left_compound is not None and right_compound is not None:
+                diff_m = abs(left_compound[1] - right_compound[1])
+                tol_m = max(self.abs_tol_m, self.rel_pct * max(left_compound[1], right_compound[1]))
+                if diff_m > tol_m:
+                    findings.append(
+                        self.make_finding(
+                            finding_id=f"XD001_{left.structure_id}_{right.structure_id}",
+                            verification_status=VerificationStatus.CONFIRMED,
+                            severity=sev,
+                            source_documents=left.source_refs + right.source_refs,
+                            extracted_value=left.dimensions_raw,
+                            comparison_value=right.dimensions_raw,
+                            explanation=(
+                                f"Span dimension mismatch for {left.normalized_type} at {left.chainage.raw_value}: "
+                                f"Plan & Profile='{left.dimensions_raw}' ({left_compound[1]} m) vs "
+                                f"Schedule B='{right.dimensions_raw}' ({right_compound[1]} m), "
+                                f"diff={diff_m:.3f} m > tol={tol_m:.3f} m."
+                            ),
+                            suggested_officer_action=self.config.suggested_action,
+                        )
+                    )
+                continue
+
             if (
                 left.span_count is not None
                 and right.span_count is not None
                 and left.span_length_m is not None
                 and right.span_length_m is not None
             ):
-                if left.span_count != right.span_count or abs(left.span_length_m - right.span_length_m) >= 0.05:
+                diff_m = abs(left.span_length_m - right.span_length_m)
+                tol_m = max(self.abs_tol_m, self.rel_pct * max(left.span_length_m, right.span_length_m))
+                if left.span_count != right.span_count or diff_m > tol_m:
                     findings.append(
                         self.make_finding(
                             finding_id=f"XD001_{left.structure_id}_{right.structure_id}",
                             verification_status=VerificationStatus.CONFIRMED,
+                            severity=sev,
                             source_documents=left.source_refs + right.source_refs,
                             extracted_value=left.dimensions_raw,
                             comparison_value=right.dimensions_raw,
@@ -82,7 +148,7 @@ class Xd001StructureDimensionMismatchRule(ValidationRule):
                                 f"Span dimension mismatch for {left.normalized_type} at {left.chainage.raw_value}: "
                                 f"Plan & Profile='{left.dimensions_raw}' vs Schedule B='{right.dimensions_raw}'."
                             ),
-                            suggested_officer_action="Reconcile span arrangement between Plan & Profile and Schedule B.",
+                            suggested_officer_action=self.config.suggested_action,
                         )
                     )
 
@@ -92,25 +158,25 @@ class Xd001StructureDimensionMismatchRule(ValidationRule):
 class Xd002ProjectLengthInconsistencyRule(ValidationRule):
     """XD002: Compare design corridor length against sum of unique TCS segments."""
 
-    metadata = RuleMetadata(
-        rule_id="XD002",
-        rule_name="Project Length Inconsistencies",
-        description="Compares design alignment span (end - start) against the sum of unique main-carriageway TCS segment lengths.",
-        severity=Severity.HIGH,
-        required_inputs=["normalization_summary", "tcs_segments"],
-        applicable_scope="design_chainage / main_carriageway",
-        evidence_requirements=["alignment_design_length_m", "tcs_sum_length_m", "source_refs"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("XD002", config)
+        if cfg.tolerance is None:
+            raise ValueError("XD002 RuleConfig must define a tolerance.")
+        self.abs_tol_m = float(cfg.tolerance.value)
+        self.rel_pct = float(cfg.tolerance.relative_pct or 0.0) / 100.0
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         align = context.normalization_summary.project_alignment if context.normalization_summary else None
-        if align is None or align.design_length_m is None or not context.tcs_segments:
+        if align is None or align.design_length_m is None or align.design_length_m <= 0 or not context.tcs_segments:
             return RuleExecutionResult(status="skipped", skip_reason="Alignment design length or TCS segments unavailable.")
 
         tcs_sum = sum(s.length_m for s in context.tcs_segments)
+        diff_m = abs(tcs_sum - align.design_length_m)
+        tol_m = max(self.abs_tol_m, align.design_length_m * self.rel_pct)
         findings: list[ValidationFinding] = []
-        if tcs_sum != align.design_length_m:
+        if diff_m > tol_m:
             sample_refs = context.tcs_segments[0].source_refs[:2]
             findings.append(
                 self.make_finding(
@@ -119,7 +185,10 @@ class Xd002ProjectLengthInconsistencyRule(ValidationRule):
                     source_documents=sample_refs,
                     extracted_value=tcs_sum,
                     comparison_value=align.design_length_m,
-                    explanation=f"Sum of unique TCS segments ({tcs_sum} m) differs from alignment design span ({align.design_length_m} m).",
+                    explanation=(
+                        f"Sum of unique TCS segments ({tcs_sum} m) differs from alignment design span "
+                        f"({align.design_length_m} m) by {diff_m} m (tolerance {tol_m:.1f} m)."
+                    ),
                     suggested_officer_action="Reconcile TCS Schedule total length against design start/end chainages.",
                 )
             )

@@ -5,6 +5,7 @@ from backend.validation.base import (
     ValidationContext,
     ValidationRule,
 )
+from backend.validation.config_loader import RuleConfig, load_rule_config
 from backend.validation.models import (
     RuleMetadata,
     Severity,
@@ -25,28 +26,21 @@ _IRC_SP_84_2019_MIN_HORIZONTAL_CLEARANCE_M: dict[str, float] = {
 class Irc001UnderpassHorizontalClearanceRule(ValidationRule):
     """IRC001: Provisional check of proposed VUP/LVUP/SVUP clear spans against DPR-cited IRC:SP:84-2019 minimums."""
 
-    metadata = RuleMetadata(
-        rule_id="IRC001",
-        rule_name="IRC:SP:84-2019 Underpass Horizontal Clearance",
-        description=(
-            "Provisional check of proposed VUP (>= 20.0 m), LVUP (>= 12.0 m), and SVUP (>= 7.0 m) "
-            "horizontal clear spans using thresholds cited in DPR Schedule D (p.2) and Schedule B (p.7 Table 1). "
-            "Clause number and thresholds are not independently verified against the IRC:SP:84-2019 standard."
-        ),
-        severity=Severity.HIGH,
-        required_inputs=["pp_structures", "schedule_b_structures"],
-        applicable_scope="proposed VUP / LVUP / SVUP structures (DESIGN chainage)",
-        evidence_requirements=["normalized_type", "span_length_m", "source_refs"],
-        rule_version="1.0.0",
-        standard_reference="IRC:SP:84-2019",
-        clause_number="Not independently verified",
-        standards_verification_status="Provisional / Unverified",
-    )
+    metadata = ValidationRule.build_metadata(load_rule_config("IRC001"))
+
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("IRC001", config)
+        if "min_horizontal_clearance_m" not in cfg.parameters or not cfg.parameters["min_horizontal_clearance_m"]:
+            raise ValueError("IRC001 RuleConfig must define non-empty parameters.min_horizontal_clearance_m.")
+        raw_thresholds = cfg.parameters["min_horizontal_clearance_m"]
+        self.thresholds = {str(k): float(v) for k, v in raw_thresholds.items()}
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         candidates = [
             st for st in (context.pp_structures + context.schedule_b_structures)
-            if st.normalized_type in _IRC_SP_84_2019_MIN_HORIZONTAL_CLEARANCE_M
+            if st.normalized_type in self.thresholds
             and st.span_length_m is not None
         ]
         if not candidates:
@@ -57,7 +51,7 @@ class Irc001UnderpassHorizontalClearanceRule(ValidationRule):
 
         findings: list[ValidationFinding] = []
         for st in candidates:
-            min_req = _IRC_SP_84_2019_MIN_HORIZONTAL_CLEARANCE_M[st.normalized_type]
+            min_req = self.thresholds[st.normalized_type]
             total_clear = (st.span_count or 1) * st.span_length_m
             if total_clear < min_req:
                 findings.append(

@@ -1,0 +1,18 @@
+rule_id: BQ002
+version: 1.0.0
+enabled: true
+rule_name: Duplicate BOQ Items
+description: Detects identical BOQ descriptions with matching unit/rate/amount repeated within the same document and sheet/section.
+default_severity: Advisory
+applicable_scope: intra-sheet / intra-section BOQ items
+required_inputs:
+  - boq_items
+evidence_requirements:
+  - item_description
+  - section_name
+  - source_refs
+parameters:
+  min_description_length: 4
+  fuzzy_threshold: 0.95
+  item_code_severity: Major
+suggested_action: Verify whether repeated rows are distinct sub-locations or accidental double-counting.

@@ -15,6 +15,7 @@ from backend.normalization.models import (
     TcsSegment,
 )
 from backend.validation.base import ValidationContext
+from backend.validation.config_loader import compute_config_sha256, load_all_rule_configs
 from backend.validation.models import (
     RuleExecutionSummary,
     ValidationFinding,
@@ -45,18 +46,19 @@ from backend.validation.rules.irc_rules import Irc001UnderpassHorizontalClearanc
 
 def build_default_registry() -> RuleRegistry:
     """Create the default ordered Vistaar validation rule registry."""
+    configs = load_all_rule_configs()
     registry = RuleRegistry()
     for rule in (
-        Ch001ChainageGapsRule(),
-        Ch002ChainageOverlapsRule(),
-        Ch003StructuresOutsideLimitsRule(),
-        Xd001StructureDimensionMismatchRule(),
-        Xd002ProjectLengthInconsistencyRule(),
-        Bq001QuantityRateArithmeticRule(),
-        Bq002DuplicateBoqItemsRule(),
-        Bq003BoqVsScheduleQuantityRule(),
-        Cp001MissingScheduleDrawingRefsRule(),
-        Irc001UnderpassHorizontalClearanceRule(),
+        Ch001ChainageGapsRule(config=configs["CH001"]),
+        Ch002ChainageOverlapsRule(config=configs["CH002"]),
+        Ch003StructuresOutsideLimitsRule(config=configs["CH003"]),
+        Xd001StructureDimensionMismatchRule(config=configs["XD001"]),
+        Xd002ProjectLengthInconsistencyRule(config=configs["XD002"]),
+        Bq001QuantityRateArithmeticRule(config=configs["BQ001"]),
+        Bq002DuplicateBoqItemsRule(config=configs["BQ002"]),
+        Bq003BoqVsScheduleQuantityRule(config=configs["BQ003"]),
+        Cp001MissingScheduleDrawingRefsRule(config=configs["CP001"]),
+        Irc001UnderpassHorizontalClearanceRule(config=configs["IRC001"]),
     ):
         registry.register(rule)
     return registry
@@ -148,6 +150,8 @@ def run_validation_engine(
                 rule_id=rule.metadata.rule_id,
                 rule_name=rule.metadata.rule_name,
                 rule_version=rule.metadata.rule_version,
+                config_source=f"yaml:{rule.config.version}" if hasattr(rule, "config") else "python_metadata",
+                config_sha256=compute_config_sha256(rule.config) if hasattr(rule, "config") else None,
                 severity=rule.metadata.severity,
                 applicable_scope=rule.metadata.applicable_scope,
                 status=res.status,
@@ -166,6 +170,12 @@ def run_validation_engine(
     total_f = len(all_findings)
     confirmed_f = sum(1 for f in all_findings if f.verification_status == VerificationStatus.CONFIRMED)
     unverified_f = sum(1 for f in all_findings if f.verification_status == VerificationStatus.UNVERIFIED)
+    ambiguous_links = (
+        sum(1 for m in ctx.matching_report.matches if m.classification.value == "ambiguous_match")
+        if ctx.matching_report is not None
+        else 0
+    )
+    low_conf_downgraded = sum(1 for f in all_findings if f.confidence_gate_reason is not None)
     with_ev_total = sum(1 for f in all_findings if len(f.source_documents) > 0)
     ev_pct = round(100.0 * with_ev_total / total_f, 2) if total_f else 100.0
 
@@ -179,6 +189,8 @@ def run_validation_engine(
         total_findings=total_f,
         confirmed_findings=confirmed_f,
         unverified_findings=unverified_f,
+        skipped_ambiguous_links=ambiguous_links,
+        skipped_low_confidence_findings=low_conf_downgraded,
         evidence_coverage_pct=ev_pct,
         rule_summaries=rule_summaries,
         findings=all_findings,

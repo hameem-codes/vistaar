@@ -79,7 +79,7 @@ def test_irc001_api_serialization_preserves_provisional_metadata() -> None:
     r = client.get("/api/v1/validation/rules")
     assert r.status_code == 200
     irc = next(item for item in r.json() if item["rule_id"] == "IRC001")
-    assert irc["severity"] == "high"
+    assert irc["severity"] == "Major"
     assert irc["standard_reference"] == "IRC:SP:84-2019"
     assert irc["clause_number"] == "Not independently verified"
     assert irc["standards_verification_status"] == "Provisional / Unverified"

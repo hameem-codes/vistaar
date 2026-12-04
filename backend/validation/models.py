@@ -9,13 +9,35 @@ from backend.normalization.models import DocumentReference
 
 
 class Severity(str, Enum):
-    """Severity classification for validation findings."""
+    """Canonical PRD v3 severity classification with backward-compatible legacy aliases."""
 
-    CRITICAL = "critical"
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-    INFO = "info"
+    CRITICAL = "Critical"
+    MAJOR = "Major"
+    MINOR = "Minor"
+    ADVISORY = "Advisory"
+
+    # Python enum aliases for backward compatibility with existing references
+    HIGH = MAJOR
+    MEDIUM = MINOR
+    LOW = ADVISORY
+    INFO = ADVISORY
+
+    @classmethod
+    def _missing_(cls, value: object) -> "Severity | None":
+        if isinstance(value, str):
+            norm = value.strip().lower()
+            legacy_map = {
+                "critical": cls.CRITICAL,
+                "major": cls.MAJOR,
+                "high": cls.MAJOR,
+                "minor": cls.MINOR,
+                "medium": cls.MINOR,
+                "advisory": cls.ADVISORY,
+                "low": cls.ADVISORY,
+                "info": cls.ADVISORY,
+            }
+            return legacy_map.get(norm)
+        return None
 
 
 class VerificationStatus(str, Enum):
@@ -58,11 +80,15 @@ class ValidationFinding(BaseModel):
     finding_id: str
     rule_id: str
     rule_version: str
+    config_source: str = "python_metadata"
+    config_sha256: str | None = None
     severity: Severity
     verification_status: VerificationStatus
     officer_decision: OfficerDecision = OfficerDecision.PENDING
     confidence: float | None = None
     confidence_gate_reason: str | None = None
+    review_label: str = "Machine-generated, pending officer review"
+    severity_rationale: str | None = None
     source_documents: list[DocumentReference] = Field(default_factory=list)
     extracted_value: Any
     comparison_value: Any = None
@@ -76,6 +102,8 @@ class RuleExecutionSummary(BaseModel):
     rule_id: str
     rule_name: str
     rule_version: str
+    config_source: str = "python_metadata"
+    config_sha256: str | None = None
     severity: Severity
     applicable_scope: str
     status: str  # "executed" | "skipped"
@@ -101,6 +129,8 @@ class ValidationRunReport(BaseModel):
     total_findings: int
     confirmed_findings: int
     unverified_findings: int
+    skipped_ambiguous_links: int = 0
+    skipped_low_confidence_findings: int = 0
     evidence_coverage_pct: float
     rule_summaries: list[RuleExecutionSummary] = Field(default_factory=list)
     findings: list[ValidationFinding] = Field(default_factory=list)

@@ -1,0 +1,23 @@
+rule_id: BQ001
+version: 1.0.0
+enabled: true
+rule_name: Quantity × Rate Arithmetic
+description: Checks whether Quantity × Rate equals Amount (within 0.1% or Rs 1 rounding tolerance) for BOQ items with all three numeric fields.
+default_severity: Minor
+applicable_scope: boq_items with explicit quantity, rate, and amount
+required_inputs:
+  - boq_items
+evidence_requirements:
+  - quantity
+  - rate
+  - amount
+  - source_refs
+tolerance:
+  value: 1.0
+  unit: INR
+  mode: max_of
+  relative_pct: 0.1
+parameters:
+  major_escalation_diff_inr: 10000.0
+  escalated_severity: Major
+suggested_action: Check spreadsheet formula or unit conversion (e.g. Rs. vs Rs. Cr.) in source BOQ sheet.

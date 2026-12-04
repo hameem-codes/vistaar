@@ -1,0 +1,20 @@
+rule_id: XD002
+version: 1.0.0
+enabled: true
+rule_name: Project Length Inconsistencies
+description: Compares design alignment span (end - start) against the sum of unique main-carriageway TCS segment lengths.
+default_severity: Critical
+applicable_scope: design_chainage / main_carriageway
+required_inputs:
+  - normalization_summary
+  - tcs_segments
+evidence_requirements:
+  - alignment_design_length_m
+  - tcs_sum_length_m
+  - source_refs
+tolerance:
+  value: 10.0
+  unit: m
+  mode: max_of
+  relative_pct: 0.5
+suggested_action: Reconcile TCS Schedule total length against design start/end chainages.

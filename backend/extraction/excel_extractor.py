@@ -126,7 +126,7 @@ class ExcelExtractor:
                                     content={"value": val, "formula": formula_str},
                                     content_type=ContentType.CELL,
                                     extraction_method="openpyxl_dual_read",
-                                    confidence=None,
+                                    confidence=0.95,
                                     extraction_status=ExtractionStatus.SUCCESS,
                                     source_locator=SourceLocator(
                                         sheet=sheet_name,

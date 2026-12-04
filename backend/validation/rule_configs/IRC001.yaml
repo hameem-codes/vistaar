@@ -1,0 +1,24 @@
+rule_id: IRC001
+version: 1.0.0
+enabled: true
+rule_name: IRC:SP:84-2019 Underpass Horizontal Clearance
+description: Provisional check of proposed VUP (>= 20.0 m), LVUP (>= 12.0 m), and SVUP (>= 7.0 m) horizontal clear spans using thresholds cited in DPR Schedule D (p.2) and Schedule B (p.7 Table 1). Clause number and thresholds are not independently verified against the IRC:SP:84-2019 standard.
+default_severity: high
+applicable_scope: proposed VUP / LVUP / SVUP structures (DESIGN chainage)
+required_inputs:
+  - pp_structures
+  - schedule_b_structures
+evidence_requirements:
+  - normalized_type
+  - span_length_m
+  - source_refs
+parameters:
+  min_horizontal_clearance_m:
+    VUP: 20.0
+    LVUP: 12.0
+    SVUP: 7.0
+clause:
+  code: IRC:SP:84-2019
+  clause_number: Not independently verified
+  verification_status: Provisional / Unverified
+suggested_action: Verify whether structure is misclassified (e.g. PUP vs LVUP) or requires span revision; confirm applicable IRC:SP:84-2019 clause.

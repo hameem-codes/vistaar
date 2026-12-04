@@ -20,16 +20,23 @@ ALLOWED_UPLOAD_EXTENSIONS = {".pdf", ".xlsx", ".pptx", ".kmz"}
 
 def _safe_resolve_file(relative_path: str, settings: Settings) -> Path:
     """Resolve a relative_path safely within Datasets/ or processed_data/uploads/."""
-    clean = relative_path.replace("\\", "/").lstrip("/")
-    if clean.startswith("uploads/"):
-        base_dir = (settings.resolved_processed_data_dir / "uploads").resolve()
-        sub = clean[len("uploads/"):]
-    else:
-        base_dir = settings.resolved_datasets_dir.resolve()
-        sub = clean
+    if not relative_path or not relative_path.strip():
+        raise HTTPException(status_code=400, detail="Invalid file path.")
 
-    target = (base_dir / sub).resolve()
-    if not str(target).startswith(str(base_dir)):
+    clean = relative_path.replace("\\", "/").lstrip("/")
+    try:
+        if clean.startswith("uploads/"):
+            base_dir = (settings.resolved_processed_data_dir / "uploads").resolve()
+            sub = clean[len("uploads/"):]
+        else:
+            base_dir = settings.resolved_datasets_dir.resolve()
+            sub = clean
+
+        target = (base_dir / sub).resolve()
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid file path.") from exc
+
+    if not target.is_relative_to(base_dir):
         raise HTTPException(status_code=400, detail="Invalid file path.")
     if not target.exists() or not target.is_file():
         raise HTTPException(status_code=404, detail="Document file not found.")

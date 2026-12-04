@@ -1,0 +1,18 @@
+rule_id: CH001
+version: 1.0.0
+enabled: true
+rule_name: Chainage Gaps
+description: Checks consecutive unique TCS segments within the same chainage system and road context for uncovered gaps.
+default_severity: high
+applicable_scope: design_chainage / main_carriageway
+required_inputs:
+  - tcs_segments
+evidence_requirements:
+  - start_chainage
+  - end_chainage
+  - source_refs
+tolerance:
+  value: 1.0
+  unit: m
+  mode: absolute
+suggested_action: Verify whether an unscheduled segment or structure transition accounts for this gap.

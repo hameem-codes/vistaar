@@ -47,6 +47,32 @@ class ValidationRule(ABC):
 
     metadata: RuleMetadata
 
+    @staticmethod
+    def build_metadata(cfg: Any) -> RuleMetadata:
+        """Build RuleMetadata from a validated RuleConfig."""
+        return RuleMetadata(
+            rule_id=cfg.rule_id,
+            rule_name=cfg.rule_name,
+            description=cfg.description,
+            severity=cfg.default_severity,
+            required_inputs=list(cfg.required_inputs),
+            applicable_scope=cfg.applicable_scope,
+            evidence_requirements=list(cfg.evidence_requirements),
+            rule_version=cfg.version,
+            standard_reference=cfg.clause.code if cfg.clause else None,
+            clause_number=cfg.clause.clause_number if cfg.clause else None,
+            standards_verification_status=cfg.clause.verification_status if cfg.clause else "Not recorded",
+        )
+
+    def init_from_config(self, rule_id: str, config: Any = None) -> Any:
+        """Initialize self.config and self.metadata from a validated RuleConfig."""
+        from backend.validation.config_loader import load_rule_config
+
+        cfg = config if config is not None else load_rule_config(rule_id)
+        self.config = cfg
+        self.metadata = self.build_metadata(cfg)
+        return cfg
+
     def make_finding(
         self,
         *,
@@ -65,11 +91,13 @@ class ValidationRule(ABC):
             # Safeguard: a finding without sufficient evidence must not be marked confirmed.
             status = VerificationStatus.UNVERIFIED
 
+        sev = severity or self.metadata.severity
         return ValidationFinding(
             finding_id=finding_id,
             rule_id=self.metadata.rule_id,
             rule_version=self.metadata.rule_version,
-            severity=severity or self.metadata.severity,
+            severity=sev,
+            severity_rationale=f"Assigned {sev.value} per {self.metadata.rule_id} ({self.metadata.rule_name}) v{self.metadata.rule_version}.",
             verification_status=status,
             source_documents=source_documents,
             extracted_value=extracted_value,

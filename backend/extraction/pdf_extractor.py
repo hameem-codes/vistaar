@@ -142,7 +142,7 @@ class PdfExtractor:
                             content=text,
                             content_type=ContentType.PAGE_TEXT,
                             extraction_method="pymupdf_text",
-                            confidence=None,
+                            confidence=0.95,
                             extraction_status=ExtractionStatus.SUCCESS,
                             source_locator=SourceLocator(page=page_num),
                         )
@@ -174,7 +174,7 @@ class PdfExtractor:
                                         content=extracted_tbl,
                                         content_type=ContentType.TABLE,
                                         extraction_method="pymupdf_find_tables",
-                                        confidence=None,
+                                        confidence=0.95,
                                         extraction_status=ExtractionStatus.SUCCESS,
                                         source_locator=SourceLocator(page=page_num, table_index=t_idx),
                                     )

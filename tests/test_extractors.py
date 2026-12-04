@@ -52,7 +52,7 @@ def test_pdf_extractor_preserves_pages_and_tcs_candidates(tmp_path: Path) -> Non
     assert len(page_texts) == 2
     assert page_texts[0].source_locator.page == 1
     assert page_texts[0].extraction_status == ExtractionStatus.SUCCESS
-    assert page_texts[0].confidence is None
+    assert page_texts[0].confidence == 0.95
     assert page_texts[1].source_locator.page == 2
     assert page_texts[1].extraction_status == ExtractionStatus.EMPTY
 

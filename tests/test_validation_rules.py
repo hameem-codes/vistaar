@@ -121,6 +121,45 @@ def test_ch001_and_ch002_gap_overlap_and_boundary(tmp_path: Path) -> None:
     assert {f.rule_id for f in rep_bad.findings} == {"CH001", "CH002"}
 
 
+def test_ch001_and_ch002_one_metre_tolerance_and_edge_cases(tmp_path: Path) -> None:
+    # Gap == 1m and Overlap == 1m must NOT be flagged; > 1m MUST be flagged as HIGH
+    ctx_exact_1m = ValidationContext(tcs_segments=[
+        _seg("s1", "116+000", "116+500", 500),
+        _seg("s2", "116+501", "117+000", 499),  # 1m gap
+        _seg("s3", "116+999", "117+500", 501),  # 1m overlap
+    ])
+    rep_1m = run_validation_engine(tmp_path, context=ctx_exact_1m, enabled_rule_ids=["CH001", "CH002"], persist=False)
+    assert rep_1m.total_findings == 0
+
+    ctx_over_1m = ValidationContext(tcs_segments=[
+        _seg("s1", "116+000", "116+500", 500),
+        _seg("s2", "116+502", "117+000", 498),  # 2m gap (> 1m)
+        _seg("s3", "116+998", "117+500", 502),  # 2m overlap (> 1m)
+    ])
+    rep_over = run_validation_engine(tmp_path, context=ctx_over_1m, enabled_rule_ids=["CH001", "CH002"], persist=False)
+    assert rep_over.total_findings == 2
+    assert {f.rule_id for f in rep_over.findings} == {"CH001", "CH002"}
+    assert all(f.severity.value == "Major" for f in rep_over.findings)
+    assert all(f.verification_status.value == "confirmed" for f in rep_over.findings)
+
+    # Missing inputs -> skipped
+    rep_empty = run_validation_engine(tmp_path, context=ValidationContext(), enabled_rule_ids=["CH001", "CH002"], persist=False)
+    assert all(r.status == "skipped" for r in rep_empty.rule_summaries)
+
+    # Invalid/unparseable chainages -> skipped
+    bad_seg = _seg("s_bad", "invalid", "also_invalid", 0)
+    bad_seg.start_chainage.normalized_metres = None
+    bad_seg.end_chainage.normalized_metres = None
+    rep_invalid = run_validation_engine(tmp_path, context=ValidationContext(tcs_segments=[bad_seg]), enabled_rule_ids=["CH001", "CH002"], persist=False)
+    assert all(r.status == "skipped" for r in rep_invalid.rule_summaries)
+
+    # Confidence gate behavior: default threshold 0.80 preserves CONFIRMED
+    ctx_low = ValidationContext(tcs_segments=[_seg("s1", "116+000", "116+500", 500), _seg("s2", "116+505", "117+000", 495)])
+    rep_low = run_validation_engine(tmp_path, context=ctx_low, enabled_rule_ids=["CH001"], persist=False, verification_confidence_threshold=0.80)
+    assert rep_low.total_findings == 1
+    assert rep_low.findings[0].verification_status.value == "confirmed"
+
+
 def test_ch003_respects_existing_vs_design_and_ambiguity(tmp_path: Path) -> None:
     ctx = ValidationContext(
         normalization_summary=_norm_summary(116670, 172900),
@@ -227,3 +266,59 @@ def test_validation_api_endpoints(tmp_path: Path) -> None:
     assert run_resp.status_code == 200
     assert run_resp.json()["total_rules"] == 10
     assert run_resp.json()["skipped_rules"] == 10
+
+
+def test_xd002_tolerance_boundaries_and_edge_cases(tmp_path: Path) -> None:
+    # Tolerance = max(10.0, 0.005 * design_length_m)
+    cases = [
+        (1000, 991, False),   # diff 9m <= 10m
+        (1000, 1010, False),  # diff 10m == 10m
+        (1000, 1011, True),   # diff 11m > 10m
+        (2000, 1990, False),  # diff 10m == 10m
+        (5000, 4976, False),  # diff 24m <= 25m
+        (5000, 5025, False),  # diff 25m == 25m
+        (5000, 5026, True),   # diff 26m > 25m
+    ]
+    for ref_len, tcs_len, should_flag in cases:
+        ctx = ValidationContext(
+            normalization_summary=_norm_summary(100000, 100000 + ref_len),
+            tcs_segments=[_seg("s1", "100+000", "101+000", tcs_len)],
+        )
+        rep = run_validation_engine(tmp_path, context=ctx, enabled_rule_ids=["XD002"], persist=False)
+        if should_flag:
+            assert rep.total_findings == 1
+            assert rep.findings[0].rule_id == "XD002"
+            assert rep.findings[0].severity.value == "Critical"
+            assert rep.findings[0].verification_status.value == "confirmed"
+        else:
+            assert rep.total_findings == 0
+
+    # Missing / invalid design_length_m -> skipped
+    rep_missing = run_validation_engine(tmp_path, context=ValidationContext(), enabled_rule_ids=["XD002"], persist=False)
+    assert rep_missing.rule_summaries[0].status == "skipped"
+
+    rep_invalid = run_validation_engine(
+        tmp_path,
+        context=ValidationContext(
+            normalization_summary=_norm_summary(100000, 100000),
+            tcs_segments=[_seg("s1", "100+000", "101+000", 1000)],
+        ),
+        enabled_rule_ids=["XD002"],
+        persist=False,
+    )
+    assert rep_invalid.rule_summaries[0].status == "skipped"
+
+    # Confidence-gate behavior
+    ctx_gate = ValidationContext(
+        normalization_summary=_norm_summary(100000, 101000),
+        tcs_segments=[_seg("s1", "100+000", "101+000", 1020)],
+    )
+    rep_gate = run_validation_engine(
+        tmp_path,
+        context=ctx_gate,
+        enabled_rule_ids=["XD002"],
+        persist=False,
+        verification_confidence_threshold=0.80,
+    )
+    assert rep_gate.total_findings == 1
+    assert rep_gate.findings[0].verification_status.value == "confirmed"

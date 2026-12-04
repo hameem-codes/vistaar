@@ -1,0 +1,21 @@
+rule_id: CH003
+version: 1.0.0
+enabled: true
+rule_name: Structures Outside Project Limits
+description: Checks normalized structures against the project limits of their own chainage system (DESIGN vs DESIGN, EXISTING vs EXISTING).
+default_severity: high
+applicable_scope: design_chainage & existing_chainage (never cross-mixed)
+required_inputs:
+  - normalization_summary
+  - pp_structures
+  - schedule_a_structures
+  - schedule_b_structures
+evidence_requirements:
+  - structure_chainage
+  - project_alignment_limits
+  - source_refs
+tolerance:
+  value: 0.0
+  unit: m
+  mode: absolute
+suggested_action: Verify whether structure belongs to an adjoining package/cross-road or is a chainage typo.

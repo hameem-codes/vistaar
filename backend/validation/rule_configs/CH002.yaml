@@ -1,0 +1,18 @@
+rule_id: CH002
+version: 1.0.0
+enabled: true
+rule_name: Chainage Overlaps
+description: Checks consecutive unique TCS segments within the same road context for overlapping chainage intervals.
+default_severity: high
+applicable_scope: design_chainage / main_carriageway
+required_inputs:
+  - tcs_segments
+evidence_requirements:
+  - start_chainage
+  - end_chainage
+  - source_refs
+tolerance:
+  value: 1.0
+  unit: m
+  mode: absolute
+suggested_action: Confirm whether overlapping TCS limits reflect dual carriageway/flyover transition or a schedule typo.

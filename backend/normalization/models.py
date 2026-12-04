@@ -117,6 +117,7 @@ class BoqItem(BaseModel):
     """Normalized Bill of Quantities (BOQ) line item."""
 
     boq_id: str
+    item_code: str | None = None
     item_description: str
     quantity: float | None = None
     unit: str | None = None

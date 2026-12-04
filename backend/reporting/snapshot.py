@@ -38,11 +38,16 @@ def build_report_snapshot(
     """
     resolved = processed_data_dir.resolve()
     val_run = load_validation_run_safe(resolved)
-    if expected_run_id is not None and val_run is not None and val_run.run_id != expected_run_id:
-        raise SnapshotError(
-            f"Validation run mismatch: requested '{expected_run_id}', "
-            f"but cached report is '{val_run.run_id}'."
-        )
+    if expected_run_id is not None:
+        if val_run is None:
+            raise SnapshotError(
+                f"Validation run '{expected_run_id}' not found: no cached validation_report.json."
+            )
+        if val_run.run_id != expected_run_id:
+            raise SnapshotError(
+                f"Validation run mismatch: requested '{expected_run_id}', "
+                f"but cached report is '{val_run.run_id}'."
+            )
 
     project_name = "NH-753B (GJ/MH Border – Sagbara – Dediapada – Netrang)"
     norm_path = resolved / "normalized" / "summary.json"

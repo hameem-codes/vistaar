@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from backend.config import Settings
 from backend.inventory import (
     DocumentCategory,
@@ -66,3 +68,76 @@ def test_scan_real_datasets_directory_read_only() -> None:
     }
     assert all(f.processing_status == ProcessingStatus.DISCOVERED for f in report.files)
     assert all(f.category != DocumentCategory.UNCLASSIFIED for f in report.files)
+
+
+def test_safe_resolve_file_allows_normal_and_nested_files(tmp_path: Path) -> None:
+    from backend.api.routes.inventory import _safe_resolve_file
+    from backend.config import Settings
+
+    datasets_dir = tmp_path / "Datasets"
+    uploads_dir = tmp_path / "processed_data" / "uploads"
+    datasets_dir.mkdir(parents=True)
+    uploads_dir.mkdir(parents=True)
+
+    normal_file = datasets_dir / "sample.pdf"
+    normal_file.write_bytes(b"%PDF-1.4")
+    nested_file = uploads_dir / "sub" / "nested.pdf"
+    nested_file.parent.mkdir(parents=True)
+    nested_file.write_bytes(b"%PDF-1.4")
+
+    settings = Settings(datasets_dir=datasets_dir, processed_data_dir=tmp_path / "processed_data")
+
+    assert _safe_resolve_file("sample.pdf", settings) == normal_file.resolve()
+    assert _safe_resolve_file("uploads/sub/nested.pdf", settings) == nested_file.resolve()
+
+
+def test_safe_resolve_file_rejects_sibling_prefix_and_traversal_and_absolute(tmp_path: Path) -> None:
+    from fastapi import HTTPException
+    from backend.api.routes.inventory import _safe_resolve_file
+    from backend.config import Settings
+
+    datasets_dir = tmp_path / "Datasets"
+    uploads_dir = tmp_path / "processed_data" / "uploads"
+    sibling_uploads = tmp_path / "processed_data" / "uploads_backup"
+    sibling_datasets = tmp_path / "Datasets_secret"
+    for d in (datasets_dir, uploads_dir, sibling_uploads, sibling_datasets):
+        d.mkdir(parents=True)
+
+    (sibling_uploads / "secret.pdf").write_bytes(b"secret")
+    (sibling_datasets / "secret.pdf").write_bytes(b"secret")
+    outside_abs = tmp_path / "outside.pdf"
+    outside_abs.write_bytes(b"outside")
+
+    settings = Settings(datasets_dir=datasets_dir, processed_data_dir=tmp_path / "processed_data")
+
+    for bad_path in (
+        "uploads/../uploads_backup/secret.pdf",
+        "../Datasets_secret/secret.pdf",
+        "../../outside.pdf",
+        str(outside_abs),
+    ):
+        with pytest.raises(HTTPException) as exc_info:
+            _safe_resolve_file(bad_path, settings)
+        assert exc_info.value.status_code == 400
+
+
+def test_safe_resolve_file_rejects_symlink_escaping_base_dir(tmp_path: Path) -> None:
+    from fastapi import HTTPException
+    from backend.api.routes.inventory import _safe_resolve_file
+    from backend.config import Settings
+
+    datasets_dir = tmp_path / "Datasets"
+    datasets_dir.mkdir(parents=True)
+    outside_file = tmp_path / "outside_secret.pdf"
+    outside_file.write_bytes(b"secret")
+
+    symlink_path = datasets_dir / "escape.pdf"
+    try:
+        symlink_path.symlink_to(outside_file)
+    except OSError:
+        pytest.skip("OS/user privileges do not permit creating symlinks.")
+
+    settings = Settings(datasets_dir=datasets_dir, processed_data_dir=tmp_path / "processed_data")
+    with pytest.raises(HTTPException) as exc_info:
+        _safe_resolve_file("escape.pdf", settings)
+    assert exc_info.value.status_code == 400

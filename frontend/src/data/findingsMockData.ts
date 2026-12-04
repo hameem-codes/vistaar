@@ -13,6 +13,7 @@ export interface MockFinding {
   fullDescription: string
   severity: MockSeverity
   status: MockStatus
+  reviewLabel?: string
   checkCategory: string
   primarySource: MockSourceReference
   sourceReferences: MockSourceReference[]

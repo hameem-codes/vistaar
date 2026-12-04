@@ -20,7 +20,7 @@ export function FindingSeverityBadge({ severity }: { severity: MockSeverity }) {
     },
   }
 
-  const s = styles[severity]
+  const s = styles[severity] ?? styles.Advisory
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border whitespace-nowrap ${s.box}`}

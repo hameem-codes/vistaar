@@ -1,11 +1,14 @@
 """Chainage continuity and boundary validation rules (CH001, CH002, CH003)."""
 
+_CHAINAGE_TOLERANCE_M = 1
+
 from backend.normalization.models import ChainageSystem, StructureEntity
 from backend.validation.base import (
     RuleExecutionResult,
     ValidationContext,
     ValidationRule,
 )
+from backend.validation.config_loader import RuleConfig, load_rule_config
 from backend.validation.models import (
     RuleMetadata,
     Severity,
@@ -17,18 +20,26 @@ from backend.validation.models import (
 class Ch001ChainageGapsRule(ValidationRule):
     """CH001: Detect chainage gaps between consecutive main-carriageway TCS segments."""
 
-    metadata = RuleMetadata(
-        rule_id="CH001",
-        rule_name="Chainage Gaps",
-        description="Checks consecutive unique TCS segments within the same chainage system and road context for uncovered gaps.",
-        severity=Severity.HIGH,
-        required_inputs=["tcs_segments"],
-        applicable_scope="design_chainage / main_carriageway",
-        evidence_requirements=["start_chainage", "end_chainage", "source_refs"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = config if config is not None else load_rule_config("CH001")
+        if cfg.tolerance is None:
+            raise ValueError("CH001 RuleConfig must define a tolerance.")
+        self.config = cfg
+        self.tolerance_m = float(cfg.tolerance.value)
+        self.metadata = RuleMetadata(
+            rule_id=cfg.rule_id,
+            rule_name=cfg.rule_name,
+            description=cfg.description,
+            severity=cfg.default_severity,
+            required_inputs=list(cfg.required_inputs),
+            applicable_scope=cfg.applicable_scope,
+            evidence_requirements=list(cfg.evidence_requirements),
+            rule_version=cfg.version,
+        )
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         if not context.tcs_segments:
             return RuleExecutionResult(status="skipped", skip_reason="No normalized TCS segments available.")
 
@@ -49,35 +60,33 @@ class Ch001ChainageGapsRule(ValidationRule):
             curr_start = curr.start_chainage.normalized_metres
             if curr_start > prev_end:
                 gap_m = curr_start - prev_end
-                findings.append(
-                    self.make_finding(
-                        finding_id=f"CH001_{prev.segment_id}_{curr.segment_id}",
-                        verification_status=VerificationStatus.CONFIRMED,
-                        source_documents=prev.source_refs + curr.source_refs,
-                        extracted_value={"prev_end_m": prev_end, "next_start_m": curr_start, "gap_m": gap_m},
-                        comparison_value=0,
-                        explanation=f"Chainage gap of {gap_m} m between {prev.end_chainage.raw_value} and {curr.start_chainage.raw_value}.",
-                        suggested_officer_action="Verify whether an unscheduled segment or structure transition accounts for this gap.",
+                if gap_m > self.tolerance_m:
+                    findings.append(
+                        self.make_finding(
+                            finding_id=f"CH001_{prev.segment_id}_{curr.segment_id}",
+                            verification_status=VerificationStatus.CONFIRMED,
+                            source_documents=prev.source_refs + curr.source_refs,
+                            extracted_value={"prev_end_m": prev_end, "next_start_m": curr_start, "gap_m": gap_m},
+                            comparison_value=int(self.tolerance_m) if self.tolerance_m.is_integer() else self.tolerance_m,
+                            explanation=f"Chainage gap of {gap_m} m between {prev.end_chainage.raw_value} and {curr.start_chainage.raw_value}.",
+                            suggested_officer_action=self.config.suggested_action,
+                        )
                     )
-                )
         return RuleExecutionResult(status="executed", findings=findings)
 
 
 class Ch002ChainageOverlapsRule(ValidationRule):
     """CH002: Detect chainage overlaps between distinct consecutive TCS segments."""
 
-    metadata = RuleMetadata(
-        rule_id="CH002",
-        rule_name="Chainage Overlaps",
-        description="Checks consecutive unique TCS segments within the same road context for overlapping chainage intervals.",
-        severity=Severity.HIGH,
-        required_inputs=["tcs_segments"],
-        applicable_scope="design_chainage / main_carriageway",
-        evidence_requirements=["start_chainage", "end_chainage", "source_refs"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("CH002", config)
+        if cfg.tolerance is None:
+            raise ValueError("CH002 RuleConfig must define a tolerance.")
+        self.tolerance_m = float(cfg.tolerance.value)
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         if not context.tcs_segments:
             return RuleExecutionResult(status="skipped", skip_reason="No normalized TCS segments available.")
 
@@ -98,35 +107,33 @@ class Ch002ChainageOverlapsRule(ValidationRule):
             curr_start = curr.start_chainage.normalized_metres
             if curr_start < prev_end:
                 overlap_m = prev_end - curr_start
-                findings.append(
-                    self.make_finding(
-                        finding_id=f"CH002_{prev.segment_id}_{curr.segment_id}",
-                        verification_status=VerificationStatus.CONFIRMED,
-                        source_documents=prev.source_refs + curr.source_refs,
-                        extracted_value={"prev_end_m": prev_end, "next_start_m": curr_start, "overlap_m": overlap_m},
-                        comparison_value=0,
-                        explanation=f"Chainage overlap of {overlap_m} m between {prev.end_chainage.raw_value} and {curr.start_chainage.raw_value}.",
-                        suggested_officer_action="Confirm whether overlapping TCS limits reflect dual carriageway/flyover transition or a schedule typo.",
+                if overlap_m > self.tolerance_m:
+                    findings.append(
+                        self.make_finding(
+                            finding_id=f"CH002_{prev.segment_id}_{curr.segment_id}",
+                            verification_status=VerificationStatus.CONFIRMED,
+                            source_documents=prev.source_refs + curr.source_refs,
+                            extracted_value={"prev_end_m": prev_end, "next_start_m": curr_start, "overlap_m": overlap_m},
+                            comparison_value=int(self.tolerance_m) if self.tolerance_m.is_integer() else self.tolerance_m,
+                            explanation=f"Chainage overlap of {overlap_m} m between {prev.end_chainage.raw_value} and {curr.start_chainage.raw_value}.",
+                            suggested_officer_action=self.config.suggested_action,
+                        )
                     )
-                )
         return RuleExecutionResult(status="executed", findings=findings)
 
 
 class Ch003StructuresOutsideLimitsRule(ValidationRule):
     """CH003: Detect structures whose chainages fall outside their chainage system's project limits."""
 
-    metadata = RuleMetadata(
-        rule_id="CH003",
-        rule_name="Structures Outside Project Limits",
-        description="Checks normalized structures against the project limits of their own chainage system (DESIGN vs DESIGN, EXISTING vs EXISTING).",
-        severity=Severity.HIGH,
-        required_inputs=["normalization_summary", "pp_structures", "schedule_a_structures", "schedule_b_structures"],
-        applicable_scope="design_chainage & existing_chainage (never cross-mixed)",
-        evidence_requirements=["structure_chainage", "project_alignment_limits", "source_refs"],
-        rule_version="1.0.0",
-    )
+    def __init__(self, config: RuleConfig | None = None) -> None:
+        cfg = self.init_from_config("CH003", config)
+        if cfg.tolerance is None:
+            raise ValueError("CH003 RuleConfig must define a tolerance.")
+        self.tolerance_m = float(cfg.tolerance.value)
 
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
+        if not self.config.enabled:
+            return RuleExecutionResult(status="skipped", skip_reason="Rule disabled in configuration.")
         align = context.normalization_summary.project_alignment if context.normalization_summary else None
         if align is None:
             return RuleExecutionResult(status="skipped", skip_reason="Project alignment limits unavailable.")
@@ -165,7 +172,7 @@ class Ch003StructuresOutsideLimitsRule(ValidationRule):
                 )
                 continue
 
-            if ch_m < low or ch_m > high:
+            if ch_m < (low - self.tolerance_m) or ch_m > (high + self.tolerance_m):
                 findings.append(
                     self.make_finding(
                         finding_id=f"CH003_{st.structure_id}",

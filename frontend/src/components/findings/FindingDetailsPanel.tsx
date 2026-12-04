@@ -66,6 +66,11 @@ export function FindingDetailsPanel({
 
       {/* Title & Full Description */}
       <div>
+        {finding.reviewLabel && (
+          <p className="text-[11px] font-medium text-[#D8A648] mb-1.5">
+            {finding.reviewLabel}
+          </p>
+        )}
         <h2 className="text-[18px] font-semibold text-[#F4F4F5] leading-snug">
           {finding.title}
         </h2>

@@ -63,9 +63,9 @@ def _severity_label(sev: str) -> str:
     s = sev.lower()
     if s == "critical":
         return "Critical"
-    if s == "high":
+    if s in ("major", "high"):
         return "Major"
-    if s == "medium":
+    if s in ("minor", "medium"):
         return "Minor"
     return "Advisory"
 

@@ -41,6 +41,12 @@ class Settings(BaseSettings):
         default=False,
         description="If True, hydrate workbench from cached outputs on startup without reprocessing Datasets.",
     )
+    verification_confidence_threshold: float = Field(
+        default=0.80,
+        ge=0.0,
+        le=1.0,
+        description="Minimum confidence required for automatic verification.",
+    )
 
     @property
     def resolved_datasets_dir(self) -> Path:

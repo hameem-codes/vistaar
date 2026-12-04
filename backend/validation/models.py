@@ -62,6 +62,7 @@ class ValidationFinding(BaseModel):
     verification_status: VerificationStatus
     officer_decision: OfficerDecision = OfficerDecision.PENDING
     confidence: float | None = None
+    confidence_gate_reason: str | None = None
     source_documents: list[DocumentReference] = Field(default_factory=list)
     extracted_value: Any
     comparison_value: Any = None
@@ -103,3 +104,38 @@ class ValidationRunReport(BaseModel):
     evidence_coverage_pct: float
     rule_summaries: list[RuleExecutionSummary] = Field(default_factory=list)
     findings: list[ValidationFinding] = Field(default_factory=list)
+
+
+def compute_finding_confidence(confidences: list[float | None]) -> float | None:
+    """Return min(confidences), or None if empty or any contributing confidence is missing."""
+    if not confidences or any(c is None for c in confidences):
+        return None
+    return min(float(c) for c in confidences if c is not None)
+
+
+def apply_confidence_gate(
+    finding: ValidationFinding,
+    *,
+    contributing_confidences: list[float | None],
+    entity_match_confidence: float | None = None,
+    require_entity_match: bool = False,
+    threshold: float = 0.80,
+    has_ambiguous_match: bool = False,
+) -> ValidationFinding:
+    """Inherit minimum confidence and downgrade CONFIRMED findings that fail threshold/ambiguity gates."""
+    all_confs = list(contributing_confidences)
+    if require_entity_match or entity_match_confidence is not None:
+        all_confs.append(entity_match_confidence)
+    fc = compute_finding_confidence(all_confs)
+    finding.confidence = fc
+    if finding.verification_status == VerificationStatus.CONFIRMED:
+        if has_ambiguous_match:
+            finding.verification_status = VerificationStatus.UNVERIFIED
+            finding.confidence_gate_reason = "Ambiguous entity match cannot produce confirmed finding."
+        elif fc is None:
+            finding.verification_status = VerificationStatus.UNVERIFIED
+            finding.confidence_gate_reason = "Missing contributing fact or entity-match confidence."
+        elif fc < threshold:
+            finding.verification_status = VerificationStatus.UNVERIFIED
+            finding.confidence_gate_reason = f"Finding confidence {fc:.2f} below threshold {threshold:.2f}."
+    return finding

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from uuid import uuid4
 
+from backend.config import get_settings
 from backend.extraction import load_manifest
 from backend.matching.models import MatchingReport
 from backend.normalization.models import (
@@ -19,6 +20,7 @@ from backend.validation.models import (
     ValidationFinding,
     ValidationRunReport,
     VerificationStatus,
+    apply_confidence_gate,
 )
 from backend.validation.registry import RuleRegistry
 from backend.validation.rules.boq_rules import (
@@ -104,12 +106,18 @@ def run_validation_engine(
     registry: RuleRegistry | None = None,
     enabled_rule_ids: list[str] | None = None,
     persist: bool = True,
+    verification_confidence_threshold: float | None = None,
 ) -> ValidationRunReport:
     """Execute deterministic validation rules and persist validation_report.json."""
     resolved = processed_data_dir.resolve()
     ctx = context or load_validation_context(resolved)
     reg = registry or build_default_registry()
     rules = reg.list_rules(enabled_ids=enabled_rule_ids)
+    threshold = (
+        verification_confidence_threshold
+        if verification_confidence_threshold is not None
+        else get_settings().verification_confidence_threshold
+    )
 
     run_id = f"val_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}_{uuid4().hex[:8]}"
     rule_summaries: list[RuleExecutionSummary] = []
@@ -119,6 +127,13 @@ def run_validation_engine(
 
     for rule in rules:
         res = rule.evaluate(ctx)
+        for f in res.findings:
+            if f.confidence is not None and f.verification_status == VerificationStatus.CONFIRMED:
+                apply_confidence_gate(
+                    f,
+                    contributing_confidences=[f.confidence],
+                    threshold=threshold,
+                )
         if res.status == "skipped":
             skipped_count += 1
         else:

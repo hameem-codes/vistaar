@@ -25,6 +25,7 @@ class OCRPageResult:
     lines: list[OCRLineBox] = field(default_factory=list)
     image_width: int | None = None
     image_height: int | None = None
+    raw_confidence: float | None = None
 
 
 def reconstruct_table_rows(lines: list[OCRLineBox], y_tolerance: float = 12.0) -> list[list[str]]:
@@ -182,9 +183,11 @@ class PaddleOCREngine:
                             box = [float(v) for v in rec_boxes[idx][:4]]
                             line_boxes.append(OCRLineBox(text=txt, bbox=box, confidence=sc))
             avg_conf = (sum(scores) / len(scores)) if scores else None
+            capped_conf = min(avg_conf, 0.85) if avg_conf is not None else None
             return OCRPageResult(
                 text="\n".join(texts).strip(),
-                confidence=avg_conf,
+                confidence=capped_conf,
+                raw_confidence=avg_conf,
                 engine=self.engine_name,
                 language=lang,
                 status="ok",

@@ -161,15 +161,7 @@ def _extract_structures_from_schedule_a(rec: dict) -> list[StructureEntity]:
 
 
 def _infer_schedule_b_page_type(page_num: int | None, table_idx: int | None, page_text: str) -> str | None:
-    """Infer structure type from Schedule B page headings when omitted from table columns."""
-    if page_num == 11:
-        return "VUP" if table_idx == 1 else "LVUP"
-    if page_num == 12:
-        return "LVUP" if table_idx == 1 else "SVUP"
-    if page_num == 13:
-        return "PUP" if table_idx == 1 else "FLYOVER"
-    if page_num == 14 and table_idx == 1:
-        return "FLYOVER"
+    """Infer structure type from Schedule B page headings first, falling back to page-number heuristics."""
     lower = page_text.lower()
     if "pipe culvert" in lower and "box culvert" not in lower:
         return "Pipe Culvert"
@@ -179,6 +171,17 @@ def _infer_schedule_b_page_type(page_num: int | None, table_idx: int | None, pag
         return "Major Bridge"
     if "minor bridges" in lower and "major bridges" not in lower:
         return "Minor Bridge"
+    for kw, label in [("flyover", "FLYOVER"), ("lvup", "LVUP"), ("svup", "SVUP"), ("vup", "VUP"), ("pup", "PUP")]:
+        if kw in lower:
+            return label
+    if page_num == 11:
+        return "VUP" if table_idx == 1 else "LVUP"
+    if page_num == 12:
+        return "LVUP" if table_idx == 1 else "SVUP"
+    if page_num == 13:
+        return "PUP" if table_idx == 1 else "FLYOVER"
+    if page_num == 14 and table_idx == 1:
+        return "FLYOVER"
     return None
 
 
@@ -273,6 +276,7 @@ def run_normalization(processed_data_dir: Path) -> dict[str, object]:
 
     kmz_placemarks = 0
     kmz_refs: list[DocumentReference] = []
+    all_page_texts: list[str] = []
 
     for _doc_id, meta in manifest.items():
         jsonl_path = meta.output_jsonl_path
@@ -290,6 +294,7 @@ def run_normalization(processed_data_dir: Path) -> dict[str, object]:
                     pg = rec["source_locator"].get("page")
                     if pg is not None:
                         page_texts[pg] = rec["content"]
+                    all_page_texts.append(rec["content"])
 
                 elif ctype == ContentType.PLACEMARK.value:
                     kmz_placemarks += 1
@@ -381,9 +386,10 @@ def run_normalization(processed_data_dir: Path) -> dict[str, object]:
                         )
 
                 elif ctype == ContentType.TABLE.value:
-                    if fname == "Schedule A (NH-753B).pdf":
+                    fname_lower = fname.lower()
+                    if "schedule a" in fname_lower or "schedule_a" in fname_lower:
                         sch_a_structs.extend(_extract_structures_from_schedule_a(rec))
-                    elif fname == "Schedule B (NH-753B).pdf":
+                    elif "schedule b" in fname_lower or "schedule_b" in fname_lower:
                         pg = rec["source_locator"].get("page")
                         sch_b_structs.extend(_extract_structures_from_schedule_b(rec, page_texts.get(pg, "")))
 
@@ -395,15 +401,45 @@ def run_normalization(processed_data_dir: Path) -> dict[str, object]:
     d_start = min(design_starts) if design_starts else None
     d_end = max(design_ends) if design_ends else None
 
+    existing_vals = [s.chainage.normalized_metres for s in sch_a_structs if s.chainage.normalized_metres is not None]
+    e_start = min(existing_vals) if existing_vals else None
+    e_end = max(existing_vals) if existing_vals else None
+
+    hw_match = None
+    for txt in all_page_texts:
+        m = re.search(r"\b(NH-\d+[A-Z]*|SH-\d+[A-Z]*)\b", txt)
+        if m:
+            hw_match = m.group(1)
+            break
+
+    all_struct_vals = [
+        s.chainage.normalized_metres
+        for s in (pp_unique + sch_a_structs + sch_b_structs)
+        if s.chainage.normalized_metres is not None
+    ]
+    struct_min = min(all_struct_vals) if all_struct_vals else None
+    struct_max = max(all_struct_vals) if all_struct_vals else None
+
     alignment = ProjectAlignment(
-        project_name="Upgradation of Existing 2-Lane to 4-Lane of GJ/MH Border – Sagbara – Dediapada – Netrang Section",
-        highway_number="NH-753B",
+        project_name="Unresolved Project",
+        highway_number=hw_match or "UNRESOLVED",
         design_start_chainage_m=d_start,
         design_end_chainage_m=d_end,
         design_length_m=(d_end - d_start) if (d_start is not None and d_end is not None) else None,
-        existing_start_chainage_m=118745,
-        existing_end_chainage_m=175100,
-        existing_length_m=56355,
+        existing_start_chainage_m=e_start,
+        existing_end_chainage_m=e_end,
+        existing_length_m=(e_end - e_start) if (e_start is not None and e_end is not None) else None,
+        corridor_start_chainage_m=None,
+        corridor_end_chainage_m=None,
+        structure_chainage_min_m=struct_min,
+        structure_chainage_max_m=struct_max,
+        alignment_chainage_min_m=d_start,
+        alignment_chainage_max_m=d_end,
+        chainage_provenance={
+            "structure_range": "observed_from_structures",
+            "alignment_range": "derived_from_tcs",
+            "corridor_range": "unresolved",
+        },
         kmz_placemark_count=kmz_placemarks,
         source_refs=kmz_refs,
     )

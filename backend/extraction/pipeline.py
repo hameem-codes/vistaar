@@ -123,7 +123,7 @@ def run_extraction_pipeline(
 
     for rec in targets:
         doc_id = compute_document_id(rec.relative_path)
-        fingerprint = compute_file_fingerprint(rec)
+        fingerprint = compute_file_fingerprint(rec, datasets_dir / rec.relative_path)
         existing = manifest.get(doc_id)
 
         if (

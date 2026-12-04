@@ -35,7 +35,17 @@ def compute_document_id(relative_path: str) -> str:
     return hashlib.sha256(relative_path.encode("utf-8")).hexdigest()[:16]
 
 
-def compute_file_fingerprint(file_record: DatasetFileRecord) -> str:
-    """Return a fast fingerprint using relative path, size, and mtime."""
+def compute_file_fingerprint(file_record: DatasetFileRecord, file_path: Path | None = None) -> str:
+    """Return a content-based SHA-256 fingerprint when file_path is readable, else metadata fallback."""
+    if file_path is not None and file_path.is_file():
+        try:
+            h = hashlib.sha256()
+            h.update(file_record.relative_path.encode("utf-8"))
+            with file_path.open("rb") as f:
+                for chunk in iter(lambda: f.read(65536), b""):
+                    h.update(chunk)
+            return h.hexdigest()[:16]
+        except OSError:
+            pass
     raw = f"{file_record.relative_path}|{file_record.size_bytes}|{file_record.modified_at_utc.isoformat()}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]

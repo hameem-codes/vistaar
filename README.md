@@ -72,3 +72,20 @@ uv run uvicorn backend.main:app --reload
 ```powershell
 uv run pytest -v
 ```
+
+
+## Fresh-Environment Bootstrap & Dataset Portability (Windows PowerShell)
+
+1. **Bootstrap storage, SQLite schemas, and dataset manifest**:
+   ```powershell
+   .venv\Scripts\python.exe scripts\bootstrap.py
+   ```
+   Optional demo project fixture (without requiring the 680 MB dataset):
+   ```powershell
+   .venv\Scripts\python.exe scripts\bootstrap.py --demo-fixture
+   ```
+2. **Start Backend & Frontend**:
+   ```powershell
+   .venv\Scripts\uvicorn.exe backend.main:app --host 127.0.0.1 --port 8000
+   cd frontend; npm run dev -- --port 5173
+   ```

@@ -6,6 +6,7 @@ import pymupdf
 from backend.extraction.base import ExtractionResult
 from backend.extraction.candidates import extract_pdf_engineering_candidates
 from backend.extraction.models import ContentType, ExtractedRecord, ExtractionStatus
+from backend.extraction.ocr import OCREngine, PaddleOCREngine, TesseractLocalEngine
 from backend.inventory.models import DatasetFileRecord, DocumentCategory
 from backend.provenance.models import SourceLocator
 
@@ -19,8 +20,19 @@ _CAD_DRAWING_CATEGORIES = {
 class PdfExtractor:
     """Extracts page text, tables (on non-CAD pages), and metadata from PDFs."""
 
-    def __init__(self, extract_tables: bool = True) -> None:
+    def __init__(
+        self,
+        extract_tables: bool = True,
+        ocr_engine: OCREngine | None = None,
+        min_native_chars: int = 20,
+    ) -> None:
         self.extract_tables = extract_tables
+        if ocr_engine is not None:
+            self.ocr_engine = ocr_engine
+        else:
+            paddle = PaddleOCREngine()
+            self.ocr_engine = paddle if paddle.is_available() else TesseractLocalEngine()
+        self.min_native_chars = min_native_chars
 
     def extract(
         self,
@@ -86,6 +98,20 @@ class PdfExtractor:
                 page_num = idx + 1
                 page = doc[idx]
                 text = (page.get_text("text") or "").strip()
+                extraction_method = "native_text"
+                if len(text) < self.min_native_chars:
+                    try:
+                        pix = page.get_pixmap(matrix=pymupdf.Matrix(150 / 72, 150 / 72))
+                        ocr_res = self.ocr_engine.ocr_page(pix.tobytes("png"))
+                        if ocr_res.status == "ok" and ocr_res.text:
+                            text = ocr_res.text
+                            extraction_method = "ocr"
+                        elif ocr_res.status == "unavailable":
+                            warnings.append(f"OCR unavailable on page {page_num}: {ocr_res.error or 'missing engine'}")
+                        elif ocr_res.status == "error":
+                            warnings.append(f"OCR error on page {page_num}: {ocr_res.error or 'unknown error'}")
+                    except Exception as ocr_exc:
+                        warnings.append(f"OCR error on page {page_num}: {ocr_exc}")
 
                 if not text:
                     empty_pages += 1

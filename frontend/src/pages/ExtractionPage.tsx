@@ -21,6 +21,7 @@ import {
   OverviewDataBundle,
   runAllExtraction,
 } from '../api/vistaar'
+import { AIObservationsPanel } from '../components/extraction/AIObservationsPanel'
 import { FormulaErrorGroupsPanel } from '../components/extraction/FormulaErrorGroupsPanel'
 
 interface ExtractionPageProps {
@@ -28,7 +29,7 @@ interface ExtractionPageProps {
   onRefresh: () => Promise<void>
 }
 
-type TopTab = 'extracted' | 'errors' | 'ambiguous'
+type TopTab = 'extracted' | 'errors' | 'ambiguous' | 'ai_observations'
 type DataSubTab = 'text' | 'tables' | 'chainage' | 'structures' | 'boq'
 
 export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
@@ -245,6 +246,17 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
         >
           Ambiguous ({summary?.ambiguous_records ?? 0})
         </button>
+        <button
+          type="button"
+          onClick={() => setTopTab('ai_observations')}
+          className={`pb-2.5 font-medium border-b-2 transition-colors cursor-pointer ${
+            topTab === 'ai_observations'
+              ? 'border-[#F4F4F5] text-[#F4F4F5]'
+              : 'border-transparent text-[#8A8F98] hover:text-[#E4E4E7]'
+          }`}
+        >
+          AI Observations
+        </button>
       </div>
 
       {banner && (
@@ -377,7 +389,9 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
 
           {/* Records List */}
           <div className="space-y-2.5 max-h-[430px] overflow-y-auto pr-1">
-            {topTab === 'errors' ? (
+            {topTab === 'ai_observations' ? (
+              <AIObservationsPanel />
+            ) : topTab === 'errors' ? (
               <FormulaErrorGroupsPanel />
             ) : loadingRecords ? (
               <div className="py-12 text-center text-[12.5px] text-[#6B7280]">

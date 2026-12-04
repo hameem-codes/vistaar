@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from backend.api.routes.ai import router as ai_router
 from backend.api.routes.extraction import router as extraction_router
 from backend.api.routes.formula_errors import router as formula_errors_router
 from backend.api.routes.health import router as health_router
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reporting_router)
     app.include_router(formula_errors_router)
     app.include_router(projects_router)
+    app.include_router(ai_router)
     return app
 
 

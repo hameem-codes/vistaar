@@ -62,6 +62,13 @@ class ProjectAlignment(BaseModel):
     existing_start_chainage_m: int | None = None
     existing_end_chainage_m: int | None = None
     existing_length_m: int | None = None
+    corridor_start_chainage_m: int | None = None
+    corridor_end_chainage_m: int | None = None
+    structure_chainage_min_m: int | None = None
+    structure_chainage_max_m: int | None = None
+    alignment_chainage_min_m: int | None = None
+    alignment_chainage_max_m: int | None = None
+    chainage_provenance: dict[str, str] = Field(default_factory=dict)
     kmz_placemark_count: int = 0
     source_refs: list[DocumentReference] = Field(default_factory=list)
 

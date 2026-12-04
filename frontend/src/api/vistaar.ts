@@ -771,3 +771,74 @@ export async function archiveProject(projectId: string): Promise<ProjectRecord> 
     method: 'POST',
   })
 }
+
+export type AIObservationReviewDecision =
+  | 'accepted'
+  | 'rejected'
+  | 'needs_clarification'
+  | 'deferred'
+
+export interface AIObservation {
+  observation_id: string
+  project_id: string | null
+  document_id: string
+  observation_type: string
+  extracted_value: unknown
+  source_document: string
+  source_page: number | null
+  source_sheet: string | null
+  source_cell_or_range: string | null
+  supporting_evidence: string
+  model_confidence: number | null
+  verification_status: 'unverified'
+  model_provider: string
+  model_name: string
+  created_at: string
+}
+
+export interface AIObservationReviewRecord {
+  observation_id: string
+  project_id: string | null
+  decision: AIObservationReviewDecision
+  notes: string
+  reviewer: string | null
+  updated_at_utc: string
+}
+
+export interface AIObservationReviewHistoryEntry {
+  history_id: string
+  observation_id: string
+  previous_decision: AIObservationReviewDecision | null
+  new_decision: AIObservationReviewDecision
+  notes: string
+  reviewer: string | null
+  changed_at_utc: string
+}
+
+export interface AIObservationDetailResponse {
+  observation: AIObservation
+  review: AIObservationReviewRecord | null
+  history: AIObservationReviewHistoryEntry[]
+}
+
+export async function fetchAIObservations(): Promise<AIObservation[]> {
+  return fetchJson<AIObservation[]>('/api/v1/ai/observations')
+}
+
+export async function fetchAIObservationDetail(observationId: string): Promise<AIObservationDetailResponse> {
+  return fetchJson<AIObservationDetailResponse>(`/api/v1/ai/observations/${encodeURIComponent(observationId)}`)
+}
+
+export async function submitAIObservationReview(
+  observationId: string,
+  payload: { decision: AIObservationReviewDecision; notes: string; reviewer?: string | null }
+): Promise<AIObservationDetailResponse> {
+  return fetchJson<AIObservationDetailResponse>(
+    `/api/v1/ai/observations/${encodeURIComponent(observationId)}/review`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  )
+}

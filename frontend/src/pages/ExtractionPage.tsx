@@ -23,13 +23,15 @@ import {
 } from '../api/vistaar'
 import { AIObservationsPanel } from '../components/extraction/AIObservationsPanel'
 import { FormulaErrorGroupsPanel } from '../components/extraction/FormulaErrorGroupsPanel'
+import { MatchingEntitiesPanel } from '../components/extraction/MatchingEntitiesPanel'
+import { MatchingAmbiguousPanel } from '../components/extraction/MatchingAmbiguousPanel'
 
 interface ExtractionPageProps {
   data: OverviewDataBundle | null
   onRefresh: () => Promise<void>
 }
 
-type TopTab = 'extracted' | 'errors' | 'ambiguous' | 'ai_observations'
+type TopTab = 'extracted' | 'errors' | 'ambiguous' | 'entities' | 'matching_ambiguous' | 'ai_observations'
 type DataSubTab = 'text' | 'tables' | 'chainage' | 'structures' | 'boq'
 
 export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
@@ -257,6 +259,28 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
         >
           AI Observations
         </button>
+        <button
+          type="button"
+          onClick={() => setTopTab('entities')}
+          className={`pb-2.5 font-medium border-b-2 transition-colors cursor-pointer ${
+            topTab === 'entities'
+              ? 'border-[#F4F4F5] text-[#F4F4F5]'
+              : 'border-transparent text-[#8A8F98] hover:text-[#E4E4E7]'
+          }`}
+        >
+          Canonical Entities
+        </button>
+        <button
+          type="button"
+          onClick={() => setTopTab('matching_ambiguous')}
+          className={`pb-2.5 font-medium border-b-2 transition-colors cursor-pointer ${
+            topTab === 'matching_ambiguous'
+              ? 'border-[#F4F4F5] text-[#F4F4F5]'
+              : 'border-transparent text-[#8A8F98] hover:text-[#E4E4E7]'
+          }`}
+        >
+          Matching Ambiguities
+        </button>
       </div>
 
       {banner && (
@@ -391,6 +415,10 @@ export function ExtractionPage({ data, onRefresh }: ExtractionPageProps) {
           <div className="space-y-2.5 max-h-[430px] overflow-y-auto pr-1">
             {topTab === 'ai_observations' ? (
               <AIObservationsPanel />
+            ) : topTab === 'entities' ? (
+              <MatchingEntitiesPanel />
+            ) : topTab === 'matching_ambiguous' ? (
+              <MatchingAmbiguousPanel />
             ) : topTab === 'errors' ? (
               <FormulaErrorGroupsPanel />
             ) : loadingRecords ? (

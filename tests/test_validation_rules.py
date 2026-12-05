@@ -36,6 +36,7 @@ def _ref(fname: str = "ScheduleB.pdf", page: int = 1, sheet: str | None = None) 
         document_id=fname,
         file_name=fname,
         relative_path=fname,
+        confidence=0.95,
         file_format=DocumentFormat.XLSX if sheet else DocumentFormat.PDF,
         reference=f"sheet:{sheet}" if sheet else f"page:{page}",
         source_locator=SourceLocator(page=None if sheet else page, sheet=sheet),
@@ -260,12 +261,12 @@ def test_validation_api_endpoints(tmp_path: Path) -> None:
     client = TestClient(create_app(settings))
     rules_resp = client.get("/api/v1/validation/rules")
     assert rules_resp.status_code == 200
-    assert len(rules_resp.json()) == 10
+    assert len(rules_resp.json()) == 11
 
     run_resp = client.post("/api/v1/validation/run", json={})
     assert run_resp.status_code == 200
-    assert run_resp.json()["total_rules"] == 10
-    assert run_resp.json()["skipped_rules"] == 10
+    assert run_resp.json()["total_rules"] == 11
+    assert run_resp.json()["skipped_rules"] == 11
 
 
 def test_xd002_tolerance_boundaries_and_edge_cases(tmp_path: Path) -> None:

@@ -842,3 +842,105 @@ export async function submitAIObservationReview(
     }
   )
 }
+
+export interface MatchingSourceRef {
+  document_id: string
+  file_name: string
+  relative_path: string
+  file_format: string
+  reference: string
+  source_locator?: {
+    page?: number | null
+    table_index?: number | null
+    sheet?: string | null
+    cell?: string | null
+    bbox?: number[] | null
+  }
+  confidence?: number | null
+  extraction_method?: string | null
+}
+
+export interface SourceClaim {
+  claim_id: string
+  source_category?: string | null
+  source_file?: string | null
+  raw_name?: string | null
+  normalized_name?: string | null
+  raw_chainage?: string | null
+  canonical_chainage_m?: number | null
+  raw_dimensions?: string | null
+  span_count?: number | null
+  span_length_m?: number | null
+  quantity?: number | null
+  unit?: string | null
+  doc_ref?: MatchingSourceRef | null
+}
+
+export interface EntityConflict {
+  conflict_id: string
+  field: string
+  claim_ids: string[]
+  status: string
+  description: string
+  difference?: number | null
+  unit?: string | null
+}
+
+export interface MatchingEntityItem {
+  entity_id: string
+  entity_type: string
+  classification: string
+  match_score: number | null
+  confidence_factors: Record<string, number | string | null>
+  left_summary: string
+  right_summary: string | null
+  normalized_chainage_diff_m: number | null
+  effective_tolerance_m: number | null
+  source_references: MatchingSourceRef[]
+  conflict_status: string
+  overall_status?: string | null
+  claims?: SourceClaim[]
+  conflicts?: EntityConflict[]
+  alternative_candidates?: string[]
+  ambiguity_reasons: string[]
+}
+
+export interface MatchingEntitiesResponse {
+  report_available: boolean
+  total: number
+  items: MatchingEntityItem[]
+}
+
+export interface AmbiguousMatchItem {
+  match_id: string
+  entity_kind: string
+  classification: string
+  left_entity_id: string
+  right_entity_id: string | null
+  left_summary: string
+  right_summary: string | null
+  left_sources: MatchingSourceRef[]
+  right_sources: MatchingSourceRef[]
+  normalized_chainage_diff_m: number | null
+  effective_tolerance_m: number | null
+  match_score: number | null
+  confidence_factors: Record<string, number | string | null>
+  candidate_alternatives: string[]
+  match_reasons: string[]
+  ambiguity_reasons: string[]
+}
+
+export interface AmbiguousMatchesResponse {
+  report_available: boolean
+  total: number
+  candidate_scores_available: boolean
+  items: AmbiguousMatchItem[]
+}
+
+export async function fetchMatchingEntities(): Promise<MatchingEntitiesResponse> {
+  return fetchJson<MatchingEntitiesResponse>('/api/v1/matching/entities')
+}
+
+export async function fetchAmbiguousMatches(): Promise<AmbiguousMatchesResponse> {
+  return fetchJson<AmbiguousMatchesResponse>('/api/v1/matching/ambiguous')
+}

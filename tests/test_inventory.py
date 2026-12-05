@@ -114,11 +114,24 @@ def test_safe_resolve_file_rejects_sibling_prefix_and_traversal_and_absolute(tmp
         "uploads/../uploads_backup/secret.pdf",
         "../Datasets_secret/secret.pdf",
         "../../outside.pdf",
+        "..\\..\\outside.pdf",
+        "uploads\\..\\uploads_backup\\secret.pdf",
+        "uploads/..\\../outside.pdf",
+        "/tmp/outside.pdf",
+        "C:\\outside.pdf",
+        "C:/outside.pdf",
+        "\\\\server\\share\\outside.pdf",
+        "//server/share/outside.pdf",
         str(outside_abs),
     ):
         with pytest.raises(HTTPException) as exc_info:
             _safe_resolve_file(bad_path, settings)
         assert exc_info.value.status_code == 400
+
+    # Valid relative path that does not exist must still return 404
+    with pytest.raises(HTTPException) as exc_info:
+        _safe_resolve_file("missing_document.pdf", settings)
+    assert exc_info.value.status_code == 404
 
 
 def test_safe_resolve_file_rejects_symlink_escaping_base_dir(tmp_path: Path) -> None:

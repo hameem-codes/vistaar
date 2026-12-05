@@ -127,6 +127,8 @@ class ExcelExtractor:
                                     content_type=ContentType.CELL,
                                     extraction_method="openpyxl_dual_read",
                                     confidence=0.95,
+                                    confidence_source="openpyxl_cell",
+                                    tool_version=f"openpyxl-{getattr(openpyxl, '__version__', 'unknown')}",
                                     extraction_status=ExtractionStatus.SUCCESS,
                                     source_locator=SourceLocator(
                                         sheet=sheet_name,

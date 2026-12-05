@@ -16,3 +16,4 @@ tolerance:
   unit: m
   mode: absolute
 suggested_action: Verify whether an unscheduled segment or structure transition accounts for this gap.
+min_input_confidence: 0.80

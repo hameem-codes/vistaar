@@ -171,3 +171,26 @@ def test_seeded_nh753b_benchmark_precision_and_recall(tmp_path: Path) -> None:
         "IRC001": 1,
     }
     assert report.evidence_coverage_pct == 100.0
+
+
+def test_demo_finding_evidence_retrieval_and_missing_404() -> None:
+    """Verify evidence retrieval for existing demo finding and 404 for missing finding."""
+    from fastapi.testclient import TestClient
+    from backend.config import Settings
+    from backend.main import create_app
+
+    app = create_app(Settings(demo_mode=True))
+    with TestClient(app) as client:
+        findings_resp = client.get("/api/v1/workbench/findings")
+        assert findings_resp.status_code == 200
+        items = findings_resp.json().get("items", [])
+        assert len(items) > 0
+        finding_id = items[0]["finding"]["finding_id"]
+
+        ev_resp = client.get(f"/api/v1/workbench/findings/{finding_id}/evidence")
+        assert ev_resp.status_code == 200
+        ev_data = ev_resp.json()
+        assert ev_data["finding_id"] == finding_id
+
+        missing_resp = client.get("/api/v1/workbench/findings/NON_EXISTENT_FINDING_999/evidence")
+        assert missing_resp.status_code == 404

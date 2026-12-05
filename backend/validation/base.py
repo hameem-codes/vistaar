@@ -13,6 +13,7 @@ from backend.normalization.models import (
 )
 from backend.validation.models import (
     RuleMetadata,
+    Severity,
     ValidationFinding,
     VerificationStatus,
 )
@@ -29,6 +30,7 @@ class ValidationContext:
     schedule_b_structures: list[StructureEntity] = field(default_factory=list)
     boq_items: list[BoqItem] = field(default_factory=list)
     matching_report: MatchingReport | None = None
+    formula_error_groups: list[dict[str, Any]] = field(default_factory=list)
     document_manifest: dict[str, Any] = field(default_factory=dict)
     extra_metadata: dict[str, Any] = field(default_factory=dict)
 
@@ -84,6 +86,7 @@ class ValidationRule(ABC):
         explanation: str,
         suggested_officer_action: str,
         severity: Any = None,
+        severity_rationale: str | None = None,
     ) -> ValidationFinding:
         """Build a ValidationFinding enforcing the evidence-required safeguard."""
         status = verification_status
@@ -92,12 +95,13 @@ class ValidationRule(ABC):
             status = VerificationStatus.UNVERIFIED
 
         sev = severity or self.metadata.severity
+        rationale = severity_rationale or f"{sev.value} per {self.metadata.rule_id} ({self.metadata.rule_name}) v{self.metadata.rule_version}: {explanation}"
         return ValidationFinding(
             finding_id=finding_id,
             rule_id=self.metadata.rule_id,
             rule_version=self.metadata.rule_version,
             severity=sev,
-            severity_rationale=f"Assigned {sev.value} per {self.metadata.rule_id} ({self.metadata.rule_name}) v{self.metadata.rule_version}.",
+            severity_rationale=rationale,
             verification_status=status,
             source_documents=source_documents,
             extracted_value=extracted_value,
@@ -110,3 +114,23 @@ class ValidationRule(ABC):
     def evaluate(self, context: ValidationContext) -> RuleExecutionResult:
         """Execute deterministic validation logic against `context`."""
         ...
+
+
+_SEVERITY_PRECEDENCE = {
+    Severity.CRITICAL: 4,
+    Severity.MAJOR: 3,
+    Severity.MINOR: 2,
+    Severity.ADVISORY: 1,
+}
+
+
+def resolve_severity_with_precedence(
+    default_severity: Severity,
+    candidate_severities: list[Severity] | None = None,
+) -> Severity:
+    """Return the highest-precedence severity among default and candidate severities."""
+    best = default_severity
+    for cand in candidate_severities or []:
+        if _SEVERITY_PRECEDENCE.get(cand, 0) > _SEVERITY_PRECEDENCE.get(best, 0):
+            best = cand
+    return best

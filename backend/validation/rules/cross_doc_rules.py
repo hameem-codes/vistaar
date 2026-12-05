@@ -7,6 +7,7 @@ from backend.validation.base import (
     RuleExecutionResult,
     ValidationContext,
     ValidationRule,
+    resolve_severity_with_precedence,
 )
 from backend.validation.config_loader import RuleConfig
 from backend.validation.models import (
@@ -96,10 +97,15 @@ class Xd001StructureDimensionMismatchRule(ValidationRule):
             if left is None or right is None:
                 continue
 
-            sev = (
-                self.escalated_severity
-                if (left.normalized_type.lower() in self.primary_types or right.normalized_type.lower() in self.primary_types)
-                else self.metadata.severity
+            is_primary = left.normalized_type.lower() in self.primary_types or right.normalized_type.lower() in self.primary_types
+            sev = resolve_severity_with_precedence(
+                self.metadata.severity,
+                [self.escalated_severity] if is_primary else [],
+            )
+            xd_rationale = (
+                f"Escalated to {sev.value} per XD001 rubric: primary design parameter ({left.normalized_type})."
+                if is_primary
+                else f"Assigned default {sev.value} per XD001 rubric: non-primary structure ({left.normalized_type})."
             )
 
             left_compound = parse_compound_span_total_m(left.dimensions_raw)
@@ -113,6 +119,7 @@ class Xd001StructureDimensionMismatchRule(ValidationRule):
                             finding_id=f"XD001_{left.structure_id}_{right.structure_id}",
                             verification_status=VerificationStatus.CONFIRMED,
                             severity=sev,
+                            severity_rationale=xd_rationale,
                             source_documents=left.source_refs + right.source_refs,
                             extracted_value=left.dimensions_raw,
                             comparison_value=right.dimensions_raw,

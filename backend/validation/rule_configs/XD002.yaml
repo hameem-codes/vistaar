@@ -18,3 +18,4 @@ tolerance:
   mode: max_of
   relative_pct: 0.5
 suggested_action: Reconcile TCS Schedule total length against design start/end chainages.
+min_input_confidence: 0.80

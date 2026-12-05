@@ -7,6 +7,7 @@ from backend.validation.base import (
     RuleExecutionResult,
     ValidationContext,
     ValidationRule,
+    resolve_severity_with_precedence,
 )
 from backend.validation.config_loader import RuleConfig
 from backend.validation.models import (
@@ -91,12 +92,27 @@ class Bq001QuantityRateArithmeticRule(ValidationRule):
             diff = abs(expected - item.amount)
             tol = max(self.abs_tol, self.rel_pct * abs(expected))
             if diff > tol:
-                sev = self.escalated_severity if diff > self.escalation_diff_inr else self.metadata.severity
+                rel_diff_pct = (diff / abs(expected)) if expected != 0 else 0.0
+                cands = []
+                reasons = []
+                if diff > self.escalation_diff_inr:
+                    cands.append(self.escalated_severity)
+                    reasons.append(f"arithmetic error Rs {diff:,.2f} > Rs {self.escalation_diff_inr:,.2f}")
+                if rel_diff_pct >= 0.05:
+                    cands.append(self.escalated_severity)
+                    reasons.append(f"variance {rel_diff_pct * 100:.2f}% >= 5.0%")
+                sev = resolve_severity_with_precedence(self.metadata.severity, cands)
+                rationale = (
+                    f"Escalated to {sev.value} per BQ001 rubric: {'; '.join(reasons)}."
+                    if reasons
+                    else f"Assigned default {sev.value} per BQ001 rubric: arithmetic error Rs {diff:,.2f} ({rel_diff_pct * 100:.2f}%) within escalation thresholds."
+                )
                 findings.append(
                     self.make_finding(
                         finding_id=f"BQ001_{item.boq_id}",
                         verification_status=VerificationStatus.CONFIRMED,
                         severity=sev,
+                        severity_rationale=rationale,
                         source_documents=item.source_refs,
                         extracted_value={
                             "description": item.item_description,
@@ -248,7 +264,13 @@ class Bq003BoqVsScheduleQuantityRule(ValidationRule):
         if not km_items or not context.tcs_segments:
             return RuleExecutionResult(
                 status="skipped",
-                skip_reason="No unambiguous BOQ total-length or per-structure-count items mapped to Schedule B/TCS quantities.",
+                skip_reason="No unambiguous BOQ total-length or per-structure-count items mapped to Schedule B/TCS quantities (RECAP/lump-sum items excluded).",
+            )
+        if len(km_items) > 1:
+            ids = ", ".join(b.boq_id for b in km_items[:5])
+            return RuleExecutionResult(
+                status="skipped",
+                skip_reason=f"Ambiguous BOQ-to-TCS total-length mapping: {len(km_items)} competing candidates ({ids}).",
             )
 
         tcs_km = round(sum(s.length_m for s in context.tcs_segments) / 1000.0, 3)

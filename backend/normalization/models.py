@@ -36,6 +36,12 @@ class DocumentReference(BaseModel):
     file_format: DocumentFormat
     reference: str
     source_locator: SourceLocator = Field(default_factory=SourceLocator)
+    document_version_hash: str | None = None
+    extraction_method: str | None = None
+    tool_version: str | None = None
+    extracted_at_utc: datetime | None = None
+    confidence: float | None = None
+    confidence_source: str | None = None
 
 
 class ChainageReference(BaseModel):
@@ -103,6 +109,7 @@ class StructureEntity(BaseModel):
     structure_id: str
     normalized_type: str
     raw_type: str
+    structure_name: str | None = None
     chainage: ChainageReference
     dimensions_raw: str | None = None
     span_count: int | None = None

@@ -19,3 +19,4 @@ class SourceLocator(BaseModel):
     placemark_index: int | None = None
     placemark_name: str | None = None
     chainage_context: str | None = None
+    bbox: list[float] | None = None

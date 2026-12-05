@@ -143,6 +143,8 @@ class PdfExtractor:
                             content_type=ContentType.PAGE_TEXT,
                             extraction_method="pymupdf_text",
                             confidence=0.95,
+                            confidence_source="native_pdf_text",
+                            tool_version=f"pymupdf-{getattr(pymupdf, '__version__', 'unknown')}",
                             extraction_status=ExtractionStatus.SUCCESS,
                             source_locator=SourceLocator(page=page_num),
                         )
@@ -175,8 +177,14 @@ class PdfExtractor:
                                         content_type=ContentType.TABLE,
                                         extraction_method="pymupdf_find_tables",
                                         confidence=0.95,
+                                        confidence_source="native_pdf_table",
+                                        tool_version=f"pymupdf-{getattr(pymupdf, '__version__', 'unknown')}",
                                         extraction_status=ExtractionStatus.SUCCESS,
-                                        source_locator=SourceLocator(page=page_num, table_index=t_idx),
+                                        source_locator=SourceLocator(
+                                            page=page_num,
+                                            table_index=t_idx,
+                                            bbox=[float(v) for v in tbl.bbox] if getattr(tbl, "bbox", None) else None,
+                                        ),
                                     )
                                 )
                     except Exception as tbl_exc:

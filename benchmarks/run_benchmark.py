@@ -155,7 +155,18 @@ def run_performance_benchmark() -> dict:
             ("get_demo_status_ms", "GET", "/api/v1/demo/status"),
             ("get_dashboard_ms", "GET", "/api/v1/workbench/dashboard"),
             ("get_findings_ms", "GET", "/api/v1/workbench/findings"),
-            ("get_evidence_ms", "GET", "/api/v1/workbench/findings/BQ001_boq_278/evidence"),
+        ]:
+            ts = time.perf_counter()
+            resp = client.request(method, url)
+            timings_ms[name] = round((time.perf_counter() - ts) * 1000, 2)
+            assert resp.status_code == 200, f"{url} returned {resp.status_code}"
+            if name == "get_findings_ms":
+                findings_items = resp.json().get("items", [])
+                assert findings_items, "Expected at least one finding in cached demo mode"
+                first_finding_id = findings_items[0]["finding"]["finding_id"]
+
+        for name, method, url in [
+            ("get_evidence_ms", "GET", f"/api/v1/workbench/findings/{first_finding_id}/evidence"),
             ("post_pdf_export_ms", "POST", "/api/v1/reports/pdf"),
             ("post_excel_export_ms", "POST", "/api/v1/reports/excel"),
             ("post_audit_export_ms", "POST", "/api/v1/reports/audit"),

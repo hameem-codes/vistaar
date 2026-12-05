@@ -9,6 +9,7 @@ from backend.api.routes.extraction import router as extraction_router
 from backend.api.routes.formula_errors import router as formula_errors_router
 from backend.api.routes.health import router as health_router
 from backend.api.routes.inventory import router as inventory_router
+from backend.api.routes.matching import router as matching_router
 from backend.api.routes.normalization import router as normalization_router
 from backend.api.routes.projects import router as projects_router
 from backend.api.routes.reporting import router as reporting_router
@@ -53,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inventory_router)
     app.include_router(extraction_router)
     app.include_router(normalization_router)
+    app.include_router(matching_router)
     app.include_router(validation_router)
     app.include_router(workbench_router)
     app.include_router(reporting_router)

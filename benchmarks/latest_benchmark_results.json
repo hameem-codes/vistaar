@@ -1,7 +1,7 @@
 {
-  "benchmark_timestamp_utc": "2026-12-01T21:07:06.262169+00:00",
+  "benchmark_timestamp_utc": "2026-12-04T21:09:03.347269+00:00",
   "seeded_ground_truth_benchmark": {
-    "elapsed_ms": 5.6,
+    "elapsed_ms": 45.16,
     "evidence_coverage_pct": 100.0,
     "matching_outcomes": {
       "exact_match": 1,
@@ -77,19 +77,19 @@
   },
   "nh753b_performance_benchmark": {
     "timings_ms": {
-      "cold_startup_ms": 105.32,
-      "cached_demo_startup_ms": 19.29,
-      "get_health_ms": 26.51,
-      "get_inventory_ms": 51.33,
-      "get_demo_status_ms": 122.23,
-      "get_dashboard_ms": 28.12,
-      "get_findings_ms": 55.47,
-      "get_evidence_ms": 957.5,
-      "post_pdf_export_ms": 193.7,
-      "post_excel_export_ms": 757.74,
-      "post_audit_export_ms": 133.29
+      "cold_startup_ms": 166.58,
+      "cached_demo_startup_ms": 17.27,
+      "get_health_ms": 25.82,
+      "get_inventory_ms": 72.64,
+      "get_demo_status_ms": 174.67,
+      "get_dashboard_ms": 30.03,
+      "get_findings_ms": 32.26,
+      "get_evidence_ms": 59.23,
+      "post_pdf_export_ms": 213.32,
+      "post_excel_export_ms": 1435.35,
+      "post_audit_export_ms": 351.57
     },
-    "memory_current_mb": 2.243,
-    "memory_peak_mb": 7.803
+    "memory_current_mb": 2.974,
+    "memory_peak_mb": 6.429
   }
 }

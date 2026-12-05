@@ -1,0 +1,9 @@
+rule_id: FE001
+version: 1.0.0
+rule_name: Formula Error Integrity
+description: Surfaces Excel formula-error root-cause groups as first-class validation findings without duplicating per-cell errors.
+applicable_scope: excel_workbooks / formula_error_groups
+default_severity: Advisory
+min_input_confidence: 0.80
+enabled: true
+suggested_action: Inspect the root-candidate cell(s) and downstream dependency chain in the source Excel workbook.

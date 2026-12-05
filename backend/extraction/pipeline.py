@@ -161,10 +161,15 @@ def run_extraction_pipeline(
 
         source_path = resolved_datasets / rec.relative_path
         result = extractor.extract(source_path, rec, doc_id)
+        now_utc = datetime.now(timezone.utc)
 
         jsonl_path = docs_dir / f"{doc_id}.jsonl"
         with jsonl_path.open("w", encoding="utf-8") as fh:
             for item in result.records:
+                if item.document_version_hash is None:
+                    item.document_version_hash = fingerprint
+                if item.extracted_at_utc is None:
+                    item.extracted_at_utc = now_utc
                 fh.write(json.dumps(item.model_dump(mode="json"), ensure_ascii=False) + "\n")
 
         summary = DocumentExtractionSummary(

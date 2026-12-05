@@ -25,3 +25,4 @@ parameters:
     - ROB
   escalated_severity: Critical
 suggested_action: Reconcile span arrangement between Plan & Profile and Schedule B.
+min_input_confidence: 0.80

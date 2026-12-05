@@ -21,3 +21,4 @@ parameters:
   major_escalation_diff_inr: 10000.0
   escalated_severity: Major
 suggested_action: Check spreadsheet formula or unit conversion (e.g. Rs. vs Rs. Cr.) in source BOQ sheet.
+min_input_confidence: 0.80

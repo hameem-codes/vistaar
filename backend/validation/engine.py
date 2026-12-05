@@ -41,6 +41,22 @@ from backend.validation.rules.cross_doc_rules import (
     Xd001StructureDimensionMismatchRule,
     Xd002ProjectLengthInconsistencyRule,
 )
+from backend.validation.rules.formula_error_rules import Fe001FormulaErrorRule
+
+
+def _load_formula_error_groups(processed_data_dir: Path) -> list[dict]:
+    p = processed_data_dir / "audits" / "formula_error_groups.json"
+    if not p.exists():
+        return []
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        if isinstance(raw, list):
+            return [g for g in raw if isinstance(g, dict)]
+        if isinstance(raw, dict) and isinstance(raw.get("groups"), list):
+            return [g for g in raw["groups"] if isinstance(g, dict)]
+    except Exception:
+        return []
+    return []
 from backend.validation.rules.irc_rules import Irc001UnderpassHorizontalClearanceRule
 
 
@@ -59,6 +75,7 @@ def build_default_registry() -> RuleRegistry:
         Bq003BoqVsScheduleQuantityRule(config=configs["BQ003"]),
         Cp001MissingScheduleDrawingRefsRule(config=configs["CP001"]),
         Irc001UnderpassHorizontalClearanceRule(config=configs["IRC001"]),
+        Fe001FormulaErrorRule(config=configs["FE001"]),
     ):
         registry.register(rule)
     return registry
@@ -97,6 +114,7 @@ def load_validation_context(processed_data_dir: Path) -> ValidationContext:
         schedule_b_structures=_load_list("structures_schedule_b.json", StructureEntity),
         boq_items=_load_list("boq_items.json", BoqItem),
         matching_report=matching_report,
+        formula_error_groups=_load_formula_error_groups(resolved),
         document_manifest=load_manifest(resolved),
     )
 
@@ -128,13 +146,22 @@ def run_validation_engine(
     skipped_count = 0
 
     for rule in rules:
+        rule_threshold = (
+            rule.config.min_input_confidence
+            if (hasattr(rule, "config") and rule.config.min_input_confidence is not None)
+            else threshold
+        )
         res = rule.evaluate(ctx)
         for f in res.findings:
-            if f.confidence is not None and f.verification_status == VerificationStatus.CONFIRMED:
+            if f.verification_status == VerificationStatus.CONFIRMED:
+                if f.confidence is None and f.source_documents:
+                    confs = [d.confidence for d in f.source_documents]
+                    if all(c is not None for c in confs):
+                        f.confidence = min(float(c) for c in confs if c is not None)
                 apply_confidence_gate(
                     f,
                     contributing_confidences=[f.confidence],
-                    threshold=threshold,
+                    threshold=rule_threshold,
                 )
         if res.status == "skipped":
             skipped_count += 1

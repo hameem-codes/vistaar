@@ -23,6 +23,7 @@ def _ref(fname: str) -> DocumentReference:
         relative_path=fname,
         file_format=DocumentFormat.PDF,
         reference="page:1",
+        confidence=0.95,
         source_locator=SourceLocator(page=1),
     )
 

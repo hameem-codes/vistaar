@@ -117,7 +117,7 @@ def test_ch001_reads_tolerance_from_config() -> None:
 
 def test_all_ten_yaml_configs_load() -> None:
     configs = load_all_rule_configs()
-    expected = {"CH001", "CH002", "CH003", "XD001", "XD002", "BQ001", "BQ002", "BQ003", "CP001", "IRC001"}
+    expected = {"CH001", "CH002", "CH003", "XD001", "XD002", "BQ001", "BQ002", "BQ003", "CP001", "IRC001", "FE001"}
     assert set(configs.keys()) == expected
     for cfg in configs.values():
         assert cfg.version == "1.0.0"
@@ -126,7 +126,7 @@ def test_all_ten_yaml_configs_load() -> None:
 
 def test_validation_report_records_all_yaml_config_sources(tmp_path: Path) -> None:
     report = run_validation_engine(processed_data_dir=tmp_path)
-    assert len(report.rule_summaries) == 10
+    assert len(report.rule_summaries) == 11
     for s in report.rule_summaries:
         assert s.config_source == "yaml:1.0.0"
         assert s.config_sha256 is not None

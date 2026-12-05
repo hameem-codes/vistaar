@@ -3,7 +3,7 @@ version: 1.0.0
 enabled: true
 rule_name: BOQ Quantity vs Schedule
 description: Compares explicit BOQ item quantities against normalized Schedule B / TCS quantities when unambiguous 1:1 mappings exist.
-default_severity: medium
+default_severity: Major
 applicable_scope: unambiguously mapped BOQ-to-schedule quantities
 required_inputs:
   - boq_items
@@ -18,3 +18,4 @@ tolerance:
   unit: km
   mode: absolute
 suggested_action: Reconcile BOQ length basis against TCS Schedule.
+min_input_confidence: 0.80

@@ -16,3 +16,4 @@ parameters:
   fuzzy_threshold: 0.95
   item_code_severity: Major
 suggested_action: Verify whether repeated rows are distinct sub-locations or accidental double-counting.
+min_input_confidence: 0.80

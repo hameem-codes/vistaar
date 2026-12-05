@@ -72,6 +72,15 @@ def parse_span_dimensions(dim_raw: str | None) -> tuple[int | None, float | None
     return None, None, re.sub(r"\s+", "", cleaned.lower())
 
 
+def _extract_structure_name(payload: object) -> str | None:
+    if isinstance(payload, dict):
+        for key in ("structure_name", "name"):
+            val = payload.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+    return None
+
+
 def _to_doc_ref(rec: dict) -> DocumentReference:
     return DocumentReference(
         document_id=rec["document_id"],
@@ -80,6 +89,12 @@ def _to_doc_ref(rec: dict) -> DocumentReference:
         file_format=rec["file_format"],
         reference=rec["reference"],
         source_locator=SourceLocator.model_validate(rec["source_locator"]),
+        document_version_hash=rec.get("document_version_hash"),
+        extraction_method=rec.get("extraction_method"),
+        tool_version=rec.get("tool_version"),
+        extracted_at_utc=rec.get("extracted_at_utc"),
+        confidence=rec.get("confidence"),
+        confidence_source=rec.get("confidence_source"),
     )
 
 
@@ -355,6 +370,7 @@ def run_normalization(processed_data_dir: Path) -> dict[str, object]:
                             structure_id=f"pp_{len(pp_raw_structs) + 1}",
                             normalized_type=norm_type,
                             raw_type=raw_type,
+                            structure_name=_extract_structure_name(content),
                             chainage=ch_ref,
                             dimensions_raw=dim_raw,
                             span_count=span_cnt,

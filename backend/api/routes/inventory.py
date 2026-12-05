@@ -23,14 +23,20 @@ def _safe_resolve_file(relative_path: str, settings: Settings) -> Path:
     if not relative_path or not relative_path.strip():
         raise HTTPException(status_code=400, detail="Invalid file path.")
 
-    clean = relative_path.replace("\\", "/").lstrip("/")
+    normalized = relative_path.strip().replace("\\", "/")
+    # Reject POSIX absolute paths, UNC paths (//server/share), and Windows drive-qualified paths (C:/...)
+    if normalized.startswith("/") or (
+        len(normalized) >= 2 and normalized[0].isalpha() and normalized[1] == ":"
+    ):
+        raise HTTPException(status_code=400, detail="Invalid file path.")
+
     try:
-        if clean.startswith("uploads/"):
+        if normalized.startswith("uploads/"):
             base_dir = (settings.resolved_processed_data_dir / "uploads").resolve()
-            sub = clean[len("uploads/"):]
+            sub = normalized[len("uploads/"):]
         else:
             base_dir = settings.resolved_datasets_dir.resolve()
-            sub = clean
+            sub = normalized
 
         target = (base_dir / sub).resolve()
     except (OSError, RuntimeError, ValueError) as exc:

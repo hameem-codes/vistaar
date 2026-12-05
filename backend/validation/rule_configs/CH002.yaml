@@ -16,3 +16,4 @@ tolerance:
   unit: m
   mode: absolute
 suggested_action: Confirm whether overlapping TCS limits reflect dual carriageway/flyover transition or a schedule typo.
+min_input_confidence: 0.80

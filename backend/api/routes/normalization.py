@@ -29,6 +29,7 @@ def trigger_normalization_and_matching(
         tcs_unique=norm_out["tcs_unique"],
         pp_unique=norm_out["pp_unique"],
         sch_b_structs=norm_out["sch_b_structs"],
+        sch_a_structs=norm_out.get("sch_a_structs"),
     )
     return NormalizationAndMatchingResponse(
         normalization=norm_out["summary"],

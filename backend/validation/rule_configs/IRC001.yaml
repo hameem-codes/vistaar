@@ -22,3 +22,4 @@ clause:
   clause_number: Not independently verified
   verification_status: Provisional / Unverified
 suggested_action: Verify whether structure is misclassified (e.g. PUP vs LVUP) or requires span revision; confirm applicable IRC:SP:84-2019 clause.
+min_input_confidence: 0.80

@@ -48,6 +48,10 @@ class ExtractedRecord(BaseModel):
         default=None,
         description="Confidence score if reliably computable; None when unavailable.",
     )
+    confidence_source: str | None = None
+    document_version_hash: str | None = None
+    tool_version: str | None = None
+    extracted_at_utc: datetime | None = None
     extraction_status: ExtractionStatus
     source_locator: SourceLocator
     error_message: str | None = None
